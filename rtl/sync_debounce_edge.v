@@ -27,10 +27,10 @@ module sync_debounce_edge #(
     // Sincronizador de 2 FFs + debounce
     always @(posedge clk) begin
         if (rst) begin
-            sync_reg     <= 2'b00;
+            sync_reg     <= {2{async_in}};
             debounce_cnt <= {CNT_WIDTH{1'b0}};
-            stable_reg   <= 1'b0;
-            stable_prev  <= 1'b0;
+            stable_reg   <= async_in;
+            stable_prev  <= async_in;
         end else begin
             // Sincronização de 2 FFs
             sync_reg[0] <= async_in;
@@ -38,11 +38,14 @@ module sync_debounce_edge #(
 
             // Debounce
             if (sync_reg[1] != stable_reg) begin
-                debounce_cnt <= {CNT_WIDTH{1'b0}};
-            end else if (debounce_cnt != DEBOUNCE_COUNT) begin
-                debounce_cnt <= debounce_cnt + 1'b1;
+                if (debounce_cnt != DEBOUNCE_COUNT) begin
+                    debounce_cnt <= debounce_cnt + 1'b1;
+                end else begin
+                    stable_reg   <= sync_reg[1];
+                    debounce_cnt <= {CNT_WIDTH{1'b0}};
+                end
             end else begin
-                stable_reg <= sync_reg[1];
+                debounce_cnt <= {CNT_WIDTH{1'b0}};
             end
 
             // Detecção de borda (comparação com ciclo anterior)
