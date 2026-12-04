@@ -3,12 +3,6 @@
 
 create_clock -name {CLOCK_50} -period 20.000 [get_ports CLOCK_50]
 
-# User pushbuttons (active low)
-set_input_delay -clock [get_clocks CLOCK_50] [get_ports KEY]
-set_output_delay -clock [get_clocks CLOCK_50] [get_ports LEDR]
+derive_clock_uncertainty
 
-# Switches
-set_input_delay -clock [get_clocks CLOCK_50] [get_ports SW]
-
-# Clock is the only critical constraint for simulation;
-# full pin assignments require Quartus with correct package pins.
+# Full pin assignments require Quartus with correct DE10-Lite package pins.
