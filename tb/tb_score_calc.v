@@ -17,7 +17,7 @@ module tb_score_calc;
         .score     (score)
     );
 
-    integer diffs: integer errors = 0;
+    integer errors = 0;
 
     task check;
         input [7:0]  t;

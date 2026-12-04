@@ -17,3 +17,4 @@ simulation/
 *.log
 *.tmp
 *.sopcinfo
+*.vcd
