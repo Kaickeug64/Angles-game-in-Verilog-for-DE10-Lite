@@ -7,6 +7,11 @@
 //
 // Usa CLK_FREQ_HZ reduzido para comprimir o tempo de simulacao mantendo a
 // mesma logica do hardware (o RTL e o mesmo; so o divisor de ticks muda).
+//
+// Com -DDEMO_SENSOR (alvo `make -C sim demo_sensor`) o mesmo TB demonstra a
+// partida do SISTEMA com sensor: top USE_SENSOR=1 (3 fios) ligado ao modelo
+// do ADXL345, inclinacao roteirizada no modelo, mesmas linhas de log do P1
+// ([t=...] ESTADO rodada N HEX=[...] LEDR=...) e VCD tb_demo_sensor.vcd.
 
 `timescale 1ns / 1ps
 
@@ -30,10 +35,20 @@ module tb_demo_partida;
     wire        GSENSOR_SDO;
     wire [2:1]  GSENSOR_INT;
 
+`ifdef DEMO_SENSOR
+    angles_game_top #(
+        .USE_SENSOR(1), .SPI_3WIRE(1),
+        .CLK_FREQ_HZ(5000),
+        .SENSOR_POR_CYCLES(200), .SENSOR_POLL_CYCLES(100),
+        .SENSOR_RETRY_CYCLES(2000), .SENSOR_TIMEOUT_CYCLES(5000),
+        .SPI_HALF_CYCLES(1)
+    ) dut (
+`else
     angles_game_top #(
         .USE_SENSOR(0),
         .CLK_FREQ_HZ(5000)
     ) dut (
+`endif
         .MAX10_CLK1_50(MAX10_CLK1_50),
         .KEY(KEY),
         .SW(SW),
@@ -46,6 +61,21 @@ module tb_demo_partida;
         .GSENSOR_SDO(GSENSOR_SDO),
         .GSENSOR_INT(GSENSOR_INT)
     );
+
+`ifdef DEMO_SENSOR
+    // Modelo comportamental do ADXL345 (3 fios: SDIO = GSENSOR_SDI).
+    adxl345_model model_u (
+        .cs_n(GSENSOR_CS_N), .sclk(GSENSOR_SCLK), .mosi_in(GSENSOR_SDI),
+        .miso_out(GSENSOR_SDO), .sdio(GSENSOR_SDI), .enable_resp(1'b1)
+    );
+    assign GSENSOR_INT = 2'b00;
+
+    integer sensor_nsamp = 0;
+    always @(posedge MAX10_CLK1_50) begin
+        if (dut.g_sensor.sens_sample_valid)
+            sensor_nsamp = sensor_nsamp + 1;
+    end
+`endif
 
     integer game_tenths = 0;
     integer guard;
@@ -200,6 +230,33 @@ module tb_demo_partida;
     task move_angle_to;
         input integer tgt;
         begin
+`ifdef DEMO_SENSOR
+            // Inclina a placa simulada (modelo) ate o angulo desejado e
+            // espera a media movel + o lag assentarem (~35 amostras).
+            model_u.data_x = $rtoi(256.0 * $cos(tgt * 3.14159265358979 / 180.0));
+            model_u.data_y = $rtoi(256.0 * $sin(tgt * 3.14159265358979 / 180.0));
+            model_u.data_z = 16'sd0;
+            guard = 0;
+            while ((!(dut.player_valid &&
+                      ((dut.player_live >= tgt - 1) && (dut.player_live <= tgt + 1))))
+                   && (guard < 500000)) begin
+                @(posedge MAX10_CLK1_50);
+                #1;
+                guard = guard + 1;
+            end
+            // Espera o lag acompanhar (15 amostras) ate a confirmacao sair exata.
+            guard = 0;
+            while ((guard < 200000) &&
+                   !((dut.player_lag >= tgt - 1) && (dut.player_lag <= tgt + 1))) begin
+                @(posedge MAX10_CLK1_50);
+                #1;
+                guard = guard + 1;
+            end
+            if (!((dut.player_live >= tgt - 1) && (dut.player_live <= tgt + 1))) begin
+                $display("DEMO FALHA: nao alcancou angulo %0d", tgt);
+                errors = errors + 1;
+            end
+`else
             guard = 0;
             if (dut.player_live < tgt)
                 SW[2] = 1'b1;
@@ -220,6 +277,7 @@ module tb_demo_partida;
                 $display("DEMO FALHA: nao alcancou angulo %0d", tgt);
                 errors = errors + 1;
             end
+`endif
         end
     endtask
 
@@ -235,6 +293,67 @@ module tb_demo_partida;
         end
     endtask
 
+    // Como play_round, mas indo para um angulo dado (demo com sensor).
+    task play_round_to;
+        input integer ang;
+        begin
+            wait_state(S_SHOW_TARGET);
+            move_angle_to(ang);
+            wait_state(S_PLAYING);
+            press_key(0);
+            wait_state(S_ROUND_RESULT);
+        end
+    endtask
+
+`ifdef DEMO_SENSOR
+    // ---------- Demo do sistema com sensor (modelo do ADXL345) ----------
+    integer demo_tgt;
+    initial begin
+        $dumpfile("tb_demo_sensor.vcd");
+        $dumpvars(0, tb_demo_partida);
+
+        $display("=== DEMO: partida completa de 3 rodadas (sensor ADXL345, 3 fios) ===");
+        KEY = 2'b11;
+        SW  = 10'd0;
+        model_u.data_x = 16'sd0;
+        model_u.data_y = 16'sd256;   // comeca a 90 graus no plano XY
+        model_u.data_z = 16'sd0;
+
+        wait_rst;
+        guard = 0;
+        while ((dut.sens_init_done !== 1'b1) && (guard < 500000)) begin
+            @(posedge MAX10_CLK1_50);
+            #1;
+            guard = guard + 1;
+        end
+        $display("--- sensor: init_done=%b devid_ok=%b devid=%h amostras=%0d ---",
+                 dut.sens_init_done, dut.sens_devid_ok, dut.sens_devid, sensor_nsamp);
+
+        press_key(1);                 // inicia a partida (rodada 1)
+
+        play_round_to(dut.target_angle); // rodada 1: perfeito no alvo
+        // Rodada 2: alvo + 10 graus (ou -10 se passar de 180)
+        wait_state(S_SHOW_TARGET);
+        demo_tgt = dut.target_angle;
+        play_round_to((demo_tgt <= 170) ? demo_tgt + 10 : demo_tgt - 10);
+        // Rodada 3: suplementar 180-T
+        wait_state(S_SHOW_TARGET);
+        demo_tgt = dut.target_angle;
+        play_round_to(180 - demo_tgt);
+
+        wait_state(S_FINAL);
+        #20000;                       // deixa o display final estabilizar
+
+        $display("=== DEMO CONCLUIDA: total final = %0d ===", dut.total_score);
+
+        if (errors == 0)
+            $display("=== TODOS OS TESTES PASSARAM ===");
+        else
+            $display("=== %0d TESTE(S) FALHARAM ===", errors);
+
+        $finish;
+    end
+`else
     initial begin
         $dumpfile("tb_demo_partida.vcd");
         $dumpvars(0, tb_demo_partida);
@@ -283,5 +402,6 @@ module tb_demo_partida;
 
         $finish;
     end
+`endif
 
 endmodule

@@ -18,12 +18,20 @@ TB       := $(wildcard $(ROOT)/tb/tb_*.v)
 MODEL    := $(ROOT)/tb/adxl345_model.v
 BUILD    := build
 
-.PHONY: all clean demo
+.PHONY: all clean demo demo_sensor
 
 demo:
 	@mkdir -p $(BUILD)
 	$(IVERILOG) -g2001 -o $(BUILD)/tb_demo_partida.vvp -s tb_demo_partida $(RTL) $(ROOT)/tb/tb_demo_partida.v
 	$(VVP) $(BUILD)/tb_demo_partida.vvp
+
+# Demo do sistema com sensor: mesmo tb_demo_partida com -DDEMO_SENSOR
+# (top USE_SENSOR=1 + modelo ADXL345), linhas [t=...] ESTADO rodada N
+# HEX=[...] LEDR=... e VCD tb_demo_sensor.vcd.
+demo_sensor:
+	@mkdir -p $(BUILD)
+	$(IVERILOG) -g2001 -DDEMO_SENSOR -o $(BUILD)/tb_demo_sensor.vvp -s tb_demo_partida $(RTL) $(MODEL) $(ROOT)/tb/tb_demo_partida.v
+	$(VVP) $(BUILD)/tb_demo_sensor.vvp
 
 all:
 	@mkdir -p $(BUILD)
