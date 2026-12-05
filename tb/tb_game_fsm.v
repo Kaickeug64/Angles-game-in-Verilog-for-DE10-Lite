@@ -1,7 +1,9 @@
 // tb_game_fsm.v
 // Testbench autoverificavel da FSM do jogo.
 // Cobre: partida completa, reset no meio de rodada, timeout, confirmacao
-// rapida, 3 rodadas e partida seguida de outra.
+// rapida, 3 rodadas e partida seguida de outra. Inclui asserts de tempo
+// exato: SHOW_TARGET e ROUND_RESULT so saem no 30o tick_100ms apos a
+// entrada (3,0 s), e ticks avulsos antes da entrada nao contam.
 
 `timescale 1ns / 1ps
 
@@ -26,6 +28,7 @@ module tb_game_fsm;
     wire [15:0] round_score;
     wire [15:0] total;
     wire        timeout;
+    wire        tick_resync;
 
     integer errors = 0;
     integer i;
@@ -47,7 +50,8 @@ module tb_game_fsm;
         .time_ds       (time_ds),
         .round_score   (round_score),
         .total         (total),
-        .timeout       (timeout)
+        .timeout       (timeout),
+        .tick_resync   (tick_resync)
     );
 
     initial clk = 1'b0;
@@ -129,12 +133,18 @@ module tb_game_fsm;
         end
     endtask
 
+    // 1 s de jogo = 10 ticks de 100 ms (tick_1s junto no 10o, como no
+    // clk_tick_gen real). A FSM conta decimos desde a entrada no estado.
     task advance_seconds;
         input integer n;
         integer k;
         begin
-            for (k = 0; k < n; k = k + 1)
-                tick1;
+            for (k = 0; k < (n * 10); k = k + 1) begin
+                if ((k % 10) == 9)
+                    tick1;
+                else
+                    tick100;
+            end
         end
     endtask
 
@@ -188,9 +198,20 @@ module tb_game_fsm;
         check(round === 2'd1, "reset -> rodada 1");
         check(total === 16'd0, "reset -> total 0");
 
-        // ---------- Rodada 1: confirmacao rapida ----------
-        start_round;
-        check(state === S_PLAYING, "rodada 1 -> PLAYING");
+        // ---------- Rodada 1: confirmacao rapida + tempos exatos ----------
+        // Ticks avulsos em IDLE (fase arbitraria) nao podem encurtar o
+        // SHOW_TARGET: o contador de decimos zera na entrada do estado (P6).
+        advance_tenths(7);
+        tick1;
+        check(state === S_IDLE, "ticks avulsos em IDLE nao mudam o estado");
+        keygen_press;
+        check(tick_resync === 1'b1, "entrada de SHOW_TARGET pede resync (fase exata)");
+        wait_state(S_SHOW_TARGET);
+        advance_tenths(29);
+        check(state === S_SHOW_TARGET, "SHOW_TARGET: 29 ticks (2,9 s) ainda nao sai");
+        tick100; // 30o tick = 3,0 s apos a entrada
+        wait_state(S_PLAYING);
+        check(state === S_PLAYING, "rodada 1 -> PLAYING apos exatos 30 ticks");
         check(target === 8'd42, "alvo sorteado = 42");
         check(time_ds === 8'd0, "PLAYING inicia em t_ds=0");
 
@@ -201,7 +222,10 @@ module tb_game_fsm;
         check(round_score === 16'd1000, "confirmacao rapida e exata -> 1000");
         check(timeout === 1'b0, "confirmacao normal nao marca timeout");
 
-        advance_seconds(3);
+        // ROUND_RESULT tambem dura exatos 30 ticks de 100 ms (3,0 s).
+        advance_tenths(29);
+        check(state === S_ROUND_RESULT, "ROUND_RESULT: 29 ticks (2,9 s) ainda nao sai");
+        tick100; // 30o tick = 3,0 s apos a entrada
         wait_state(S_SHOW_TARGET);
         check(round === 2'd2, "apos rodada 1 -> rodada 2");
 

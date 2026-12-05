@@ -30,7 +30,11 @@ e registre a mudança no Log no final.
   selecionado em qualquer estado, sem alterar o estado do jogo; docs/DISPLAY.md).
 
 ## 3. Regras do jogo
-- Estados: IDLE, WAIT_GEN, SHOW_TARGET (3 s), PLAYING (10 s), ROUND_RESULT (~3 s), FINAL.
+- Estados: IDLE, WAIT_GEN, SHOW_TARGET (3 s), PLAYING (10 s), ROUND_RESULT (3 s), FINAL.
+  SHOW_TARGET/ROUND_RESULT duram exatos 3,0 s desde a entrada: contador de
+  décimos zerado na entrada (30º tick de 100 ms sai) e `tick_resync` zera a
+  fase do divisor de 100 ms na entrada de SHOW_TARGET/PLAYING/ROUND_RESULT
+  (em PLAYING, `t_ds` começa em 0 de forma exata).
 - 3 rodadas. Alvo T inteiro de 0 a 180, sorteado por rejeição (amostra lfsr[7:0], descarta se > 180).
 - Aceita T ou 180-T: err = min(|a-T|, |a-(180-T)|).
 - Tempo medido em décimos de segundo (t_ds, 0..100), contado desde o início de PLAYING.
@@ -81,11 +85,12 @@ Módulo score_calc (interface final):
 
 Módulo game_fsm (interface final):
   entradas: clk, rst, key_gen (KEY[1] ao pressionar), key_confirm (KEY[0] ao
-  pressionar), sw_restart (qualquer transição de SW[0]), tick_100ms, tick_1s,
-  player_lag[7:0], rng_angle[7:0]
+  pressionar), sw_restart (qualquer transição de SW[0]), tick_100ms, tick_1s
+  (legado, não usado pela FSM), player_lag[7:0], rng_angle[7:0]
   saídas: state[2:0] (IDLE=0, WAIT_GEN=1, SHOW_TARGET=2, PLAYING=3,
   ROUND_RESULT=4, FINAL=5), round[1:0], target[7:0], time_ds[7:0],
-  round_score[15:0], total[15:0], timeout
+  round_score[15:0], total[15:0], timeout, tick_resync (zera a fase do
+  clk_tick_gen na entrada de SHOW_TARGET/PLAYING/ROUND_RESULT)
   A FSM instancia score_calc; usa player_lag no clique e time_ds=100 no timeout.
   Média final = (S1+S2+S3)/3, calculada por recíproco exato (21846/2^16) para
   evitar divisor combinacional.
@@ -98,6 +103,12 @@ FINAL: "Sc" em HEX5-4, total (4 dígitos) em HEX3..0
 LEDR: durante PLAYING, barra de tempo (um LED apaga por segundo). FINAL: barra = total/100.
 
 ## Log de mudanças
+- P6: tempos exatos — SHOW_TARGET/ROUND_RESULT contam 30 ticks de 100 ms
+  desde a entrada (contador zerado na entrada, sem depender da fase do
+  tick_1s) e `clk_tick_gen` ganhou a entrada `resync`, acionada pela FSM
+  (`tick_resync`) na entrada de SHOW_TARGET/PLAYING/ROUND_RESULT, para
+  `t_ds` começar em 0 exato. `tick_1s` segue na interface da FSM por
+  compatibilidade, mas não é mais usado por ela.
 - Sem placa até segunda: toda a lógica deve ser provada em simulação. A pinagem tem
   verificação independente (docs/PINOS_VERIFICACAO.md).
 - Ajustes por chave, para não recompilar no laboratório: SW[5] gira 90 graus o par de eixos

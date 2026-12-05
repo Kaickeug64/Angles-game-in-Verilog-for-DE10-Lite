@@ -8,6 +8,7 @@ module clk_tick_gen #(
 )(
     input  wire clk,
     input  wire rst,           // reset sincrono
+    input  wire resync,        // 1 = zera a fase de todos os divisores neste edge
     output wire tick_1ms,
     output wire tick_10ms,
     output wire tick_100ms,
@@ -40,7 +41,7 @@ module clk_tick_gen #(
     wire t1s_tick  = t100_tick && (cnt_1s    == CNT_1S_MAX[CW_1S-1:0]);
 
     always @(posedge clk) begin
-        if (rst) begin
+        if (rst || resync) begin
             cnt_1ms   <= {CW_1MS{1'b0}};
             cnt_10ms  <= {CW_10MS{1'b0}};
             cnt_100ms <= {CW_100MS{1'b0}};

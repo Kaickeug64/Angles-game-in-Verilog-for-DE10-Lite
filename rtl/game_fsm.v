@@ -11,6 +11,12 @@
 // O angulo usado na confirmacao e player_lag no instante do clique.
 // No timeout, trava o angulo atual com time_ds=100 (fator de tempo zero).
 // A pontuacao e calculada por score_calc em pipeline (start/done).
+// SHOW_TARGET e ROUND_RESULT duram exatamente 3,0 s: um contador de
+// decimos (tick_100ms) e' zerado na entrada do estado e a transicao sai
+// no 30o tick — sem depender da fase do tick_1s livre. tick_resync pede
+// ao clk_tick_gen que zere a fase do divisor de 100 ms na entrada de
+// SHOW_TARGET/PLAYING/ROUND_RESULT, para o 1o tick sair 100 ms apos a
+// entrada (em PLAYING, t_ds comeca em 0 de forma exata).
 //
 // Estado (3 bits): IDLE=0, WAIT_GEN=1, SHOW_TARGET=2, PLAYING=3,
 //                  ROUND_RESULT=4, FINAL=5.
@@ -37,7 +43,8 @@ module game_fsm #(
     output reg  [7:0]  time_ds,        // 0..100
     output reg  [15:0] round_score,    // 0..1000
     output reg  [15:0] total,          // 0..1000 (media final)
-    output reg         timeout         // 1 = ultima rodada terminou por timeout
+    output reg         timeout,        // 1 = ultima rodada terminou por timeout
+    output wire        tick_resync     // 1 = zerar a fase do divisor de ticks
 );
 
     localparam [2:0] S_IDLE         = 3'd0;
@@ -50,8 +57,21 @@ module game_fsm #(
     localparam [1:0] ROUND_FIRST = 2'd1;
 
     reg [2:0]  next_state;
-    reg [1:0]  sec_cnt;         // segundos dentro de SHOW_TARGET/ROUND_RESULT
+    reg [7:0]  ds_cnt;          // decimos dentro de SHOW_TARGET/ROUND_RESULT
     reg [17:0] sum_scores;      // acumulador das rodadas (max 3000)
+
+    // Limiares em decimos: SHOW_TARGET_S*10 ticks de 100 ms (= 30 = 3,0 s).
+    localparam integer SHOW_DS = SHOW_TARGET_S * 10;
+    localparam integer RESULT_DS = ROUND_RESULT_S * 10;
+
+    // Pede ressincronizacao do divisor de ticks no edge de entrada dos
+    // estados temporizados (WAIT_GEN->SHOW_TARGET, SHOW_TARGET->PLAYING,
+    // PLAYING->ROUND_RESULT): nesse edge os contadores do clk_tick_gen
+    // voltam a 0 junto com a FSM, logo o proximo tick_100ms sai 100 ms
+    // depois da entrada no estado.
+    assign tick_resync = (state == S_WAIT_GEN) ||
+                         ((state == S_SHOW_TARGET) && (next_state == S_PLAYING)) ||
+                         ((state == S_PLAYING) && (next_state == S_ROUND_RESULT));
 
     // Media = soma/3 exata por reciproco (21846/2^16), valida para 0..3000.
     wire [33:0] avg_prod = sum_scores * 34'd21846;
@@ -96,7 +116,7 @@ module game_fsm #(
                 next_state = S_SHOW_TARGET;
 
             S_SHOW_TARGET:
-                if (tick_1s && (sec_cnt == (SHOW_TARGET_S - 1)))
+                if (tick_100ms && (ds_cnt == (SHOW_DS - 1)))
                     next_state = S_PLAYING;
 
             S_PLAYING: begin
@@ -110,7 +130,7 @@ module game_fsm #(
             end
 
             S_ROUND_RESULT:
-                if (tick_1s && (sec_cnt == (ROUND_RESULT_S - 1))) begin
+                if (tick_100ms && (ds_cnt == (RESULT_DS - 1))) begin
                     if (round == N_ROUNDS)
                         next_state = S_FINAL;
                     else
@@ -138,7 +158,7 @@ module game_fsm #(
             round_score <= 16'd0;
             total       <= 16'd0;
             timeout     <= 1'b0;
-            sec_cnt     <= 2'd0;
+            ds_cnt      <= 8'd0;
             sum_scores  <= 18'd0;
             scoring     <= 1'b0;
             sc_start    <= 1'b0;
@@ -147,9 +167,10 @@ module game_fsm #(
         end else begin
             sc_start <= 1'b0;
 
-            // sec_cnt so conta em SHOW_TARGET/ROUND_RESULT
+            // ds_cnt so conta em SHOW_TARGET/ROUND_RESULT (zerado fora deles,
+            // logo zerado na entrada: o 1o tick apos a entrada conta 1)
             if ((state != S_SHOW_TARGET) && (state != S_ROUND_RESULT))
-                sec_cnt <= 2'd0;
+                ds_cnt <= 8'd0;
 
             case (state)
                 S_IDLE: begin
@@ -163,16 +184,16 @@ module game_fsm #(
                     time_ds     <= 8'd0;
                     round_score <= 16'd0;
                     timeout     <= 1'b0;
-                    sec_cnt     <= 2'd0;
+                    ds_cnt      <= 8'd0;
                 end
 
                 S_SHOW_TARGET: begin
                     time_ds <= 8'd0;
-                    if (tick_1s) begin
-                        if (sec_cnt == (SHOW_TARGET_S - 1))
-                            sec_cnt <= 2'd0;
+                    if (tick_100ms) begin
+                        if (ds_cnt == (SHOW_DS - 1))
+                            ds_cnt <= 8'd0;
                         else
-                            sec_cnt <= sec_cnt + 1'b1;
+                            ds_cnt <= ds_cnt + 1'b1;
                     end
                 end
 
@@ -192,22 +213,22 @@ module game_fsm #(
                 end
 
                 S_ROUND_RESULT: begin
-                    if (tick_1s) begin
-                        if (sec_cnt == (ROUND_RESULT_S - 1)) begin
-                            sec_cnt <= 2'd0;
+                    if (tick_100ms) begin
+                        if (ds_cnt == (RESULT_DS - 1)) begin
+                            ds_cnt <= 8'd0;
                             if (round == N_ROUNDS)
                                 // media = soma/3 exata por reciproco (21846/2^16)
                                 total <= avg_val[15:0];
                             else
                                 round <= round + 1'b1;
                         end else begin
-                            sec_cnt <= sec_cnt + 1'b1;
+                            ds_cnt <= ds_cnt + 1'b1;
                         end
                     end
                 end
 
                 S_FINAL: begin
-                    sec_cnt <= 2'd0;
+                    ds_cnt <= 8'd0;
                     if (key_gen) begin
                         round       <= ROUND_FIRST;
                         target      <= rng_angle;
@@ -221,7 +242,7 @@ module game_fsm #(
                 end
 
                 default: begin
-                    sec_cnt <= 2'd0;
+                    ds_cnt <= 8'd0;
                 end
             endcase
 

@@ -87,10 +87,15 @@ module angles_game_top #(
     localparam [4:0] CH_Z     = 5'd21;
 
     // ---------- Ticks ----------
+    // tick_resync (da FSM) zera a fase dos divisores na entrada de
+    // SHOW_TARGET/PLAYING/ROUND_RESULT: 30 ticks de 100 ms a partir da
+    // entrada = exatamente 3,0 s, e t_ds comeca em 0 exato em PLAYING.
     wire tick_1ms, tick_10ms, tick_100ms, tick_1s;
+    wire tick_resync;
     clk_tick_gen #(.CLK_FREQ_HZ(CLK_FREQ_HZ)) u_clk_tick (
         .clk        (MAX10_CLK1_50),
         .rst        (rst),
+        .resync     (tick_resync),
         .tick_1ms   (tick_1ms),
         .tick_10ms  (tick_10ms),
         .tick_100ms (tick_100ms),
@@ -316,7 +321,8 @@ module angles_game_top #(
         .time_ds      (time_ds),
         .round_score  (round_score),
         .total        (total_score),
-        .timeout      (timeout)
+        .timeout      (timeout),
+        .tick_resync  (tick_resync)
     );
 
     // ---------- Binario -> BCD ----------
