@@ -136,6 +136,22 @@ module tb_angle_calc;
         feed_angle_xy(180, 20); expect_live_near_ref("caso 180");
         check(angle_live >= 179 && angle_live <= 180, "caso 180 ~= 180");
 
+        // ---- Regressao P5-C2: quadrante a<0, b<0 (atan2 em -90..-180) ----
+        // Antes da correcao, prep_y devolvia sb e TODO o quadrante lia 135.
+        feed(-16'sd252, -16'sd44, 16'sd0, 20);
+        last_ref = $atan2(-44.0, -252.0) * 180.0 / 3.14159265358979;
+        if (last_ref < 0) last_ref = -last_ref;
+        expect_live_near_ref("QIII (-252,-44) ~= 170");
+        feed(-16'sd16, -16'sd256, 16'sd0, 20);
+        last_ref = $atan2(-256.0, -16.0) * 180.0 / 3.14159265358979;
+        if (last_ref < 0) last_ref = -last_ref;
+        expect_live_near_ref("QIII (-16,-256) ~= 94");
+        feed(-16'sd255, -16'sd4, 16'sd0, 20);
+        last_ref = $atan2(-4.0, -255.0) * 180.0 / 3.14159265358979;
+        if (last_ref < 0) last_ref = -last_ref;
+        expect_live_near_ref("QIII (-255,-4) ~= 179 (sem salto p/ 135)");
+        feed_angle_xy(90, 20); expect_live_near_ref("volta QI/QII apos QIII");
+
         // ---- Magnitude baixa: valid=0 e mantem o ultimo valido ----
         feed_angle_xy(90, 20);
         saved_live = angle_live;

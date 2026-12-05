@@ -117,7 +117,7 @@ module angle_calc (
         begin
             sa = ca <<< FRAC_BITS;
             sb = cb <<< FRAC_BITS;
-            if (sa < 0) prep_y = (sb >= 0) ? -sa : sb;
+            if (sa < 0) prep_y = (sb >= 0) ? -sa : sa;
             else        prep_y = sb;
         end
     endfunction
