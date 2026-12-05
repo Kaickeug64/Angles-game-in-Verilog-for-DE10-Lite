@@ -38,7 +38,8 @@ e registre a mudança no Log no final.
 - 3 rodadas. Alvo T inteiro de 0 a 180, sorteado por rejeição (amostra lfsr[7:0], descarta se > 180).
 - Aceita T ou 180-T: err = min(|a-T|, |a-(180-T)|).
 - Tempo medido em décimos de segundo (t_ds, 0..100), contado desde o início de PLAYING.
-  Timeout em 10 s trava o ângulo do instante final com fator de tempo zero.
+  Timeout em 10 s pontua com `player_lag` (como na confirmação) e
+  `t_ds=100`, ou seja, fator de tempo zero.
 - Pontuação da rodada (0..1000):
     P = (1 - err/45)^2, zero se err >= 45
     Tf = 1 - max(0, t - 1 s) / 9 s, limitado a [0,1]
@@ -87,6 +88,7 @@ Módulo game_fsm (interface final):
   entradas: clk, rst, key_gen (KEY[1] ao pressionar), key_confirm (KEY[0] ao
   pressionar), sw_restart (qualquer transição de SW[0]), tick_100ms, tick_1s
   (legado, não usado pela FSM), player_lag[7:0], rng_angle[7:0]
+  (o timeout também usa `player_lag`, com `time_ds=100`)
   saídas: state[2:0] (IDLE=0, WAIT_GEN=1, SHOW_TARGET=2, PLAYING=3,
   ROUND_RESULT=4, FINAL=5), round[1:0], target[7:0], time_ds[7:0],
   round_score[15:0], total[15:0], timeout, tick_resync (zera a fase do
@@ -109,6 +111,13 @@ LEDR: durante PLAYING, barra de tempo (um LED apaga por segundo). FINAL: barra =
   (`tick_resync`) na entrada de SHOW_TARGET/PLAYING/ROUND_RESULT, para
   `t_ds` começar em 0 exato. `tick_1s` segue na interface da FSM por
   compatibilidade, mas não é mais usado por ela.
+- P6 (fechamento P5): display de calibração mostra "XY" para
+  `axis_sel=11` (reservado = XY no cálculo; antes mostrava XZ, P5-M1);
+  timeout documentado como `player_lag` com `t_ds=100` (P5-M4, já era o
+  comportamento do RTL); partida humana em simulação
+  (`make -C sim demo_humano`) com bounce real do debounce de 20 ms.
+  Conferência contra o PDF do datasheet ADXL345 pendente: o arquivo não
+  está no repo (ver `docs/REVISAO_DATASHEET.md`).
 - Sem placa até segunda: toda a lógica deve ser provada em simulação. A pinagem tem
   verificação independente (docs/PINOS_VERIFICACAO.md).
 - Ajustes por chave, para não recompilar no laboratório: SW[5] gira 90 graus o par de eixos

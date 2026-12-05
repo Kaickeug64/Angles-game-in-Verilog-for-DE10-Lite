@@ -1,10 +1,13 @@
 # LEIA-ME — kit de laboratório ANGLE GAME (DE10-Lite)
 
 Kit gerado **sem placa disponível**: toda a lógica foi provada em simulação
-(`make -C sim`, 11 testbenches, incluindo o sistema completo com modelo do
-ADXL345 em 3 e 4 fios) e as 6 revisões compilaram no Quartus com timing
-atendido. O que só a bancada decide está corrigível por chave (SW) ou por
-troca de `.sof` — a ordem abaixo isola cada dúvida numa etapa.
+(`make -C sim`, 12 testbenches, incluindo o sistema completo com modelo do
+ADXL345 em 3 e 4 fios e a partida humana com bounce real do debounce de
+20 ms — `make -C sim demo_humano`) e as 6 revisões compilaram no Quartus
+com timing atendido (slack ≥ 0, Unconstrained Paths = 0). SHOW_TARGET e
+ROUND_RESULT duram exatos 3,0 s desde a entrada no estado. O que só a
+bancada decide está corrigível por chave (SW) ou por troca de `.sof` —
+a ordem abaixo isola cada dúvida numa etapa.
 
 ## Ambiente usado para gerar os .sof
 
@@ -84,7 +87,7 @@ problema de jogo (layout em `docs/DISPLAY.md`):
    KEY[0] confirma → `ROUND_RESULT` alterna ângulos/pontuação a cada 1 s.
 4. São 3 rodadas; ao final `Sc` + total (média) em HEX5..0 e barra de LEDR
    proporcional ao total. Sem confirmar em 10 s: timeout (usa o ângulo
-   atual com fator de tempo zero).
+   de ~150 ms antes, como na confirmação, com fator de tempo zero).
 
 ### Passo 4a/4b — jogo com sensor (3 fios / 4 fios, conforme o passo 2)
 
@@ -110,3 +113,8 @@ Grave `4a_jogo_sensor_3fios.sof` se o passo 2a casou, senão
 - Fase/polaridade real do SPI do chip (se o DEVID falhar nas duas variantes,
   é recompilação — ver `DIAGNOSTICO.md`).
 - Orientação física dos eixos do chip na montagem (corrigida por SW[8:7]/SW[5]/SW[6]).
+- O PDF do datasheet do ADXL345 não está neste kit/repo
+  (`docs/REVISAO_DATASHEET.md`): mapa de registradores, timing SPI e escala
+  foram conferidos em P5 contra referências externas ao datasheet, não
+  contra o PDF primário — se o DEVID falhar nas duas variantes, essa é a
+  primeira coisa a re-conferir com o PDF em mãos.

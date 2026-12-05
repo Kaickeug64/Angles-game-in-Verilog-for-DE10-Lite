@@ -17,7 +17,8 @@ O kit de bancada (`.sof`s prontos + roteiro + diagnóstico) está em
    (HEX2..0) igualar o alvo (HEX5..3). A barra de LEDR é o tempo restante.
 4. **KEY[0]** confirma — vale o ângulo de ~150 ms antes do clique (compensar
    o tranco do botão). Placa deitada no plano errado mostra `---` e vale o
-   último ângulo válido. Sem confirmar em 10 s: timeout com o ângulo atual.
+   último ângulo válido. Sem confirmar em 10 s: timeout com o ângulo de
+   ~150 ms antes (`player_lag`) e fator de tempo zero.
 5. 3 rodadas → `Sc` + total (0–1000). **KEY[1]** no FINAL começa outra partida.
 
 Pontuação da rodada (0–1000): `P=(1−err/45)²` (zero se err ≥ 45°),
@@ -85,14 +86,17 @@ revisão `game_manual` via macro `NO_SENSOR`), `SPI_3WIRE` (1 = SDIO 3 fios;
 | `smoke_test` | LEDR=SW, segmentos em rotação, DP por KEY |
 | `sensor_test_3wire` / `sensor_test_4wire` | teste do ADXL345 (DEVID, eixos, ângulo) |
 
-Recursos da principal (Quartus 25.1std.0): 4.370 LEs (9%), 1.832 registradores,
-77 pinos, 12 multiplicadores 9 bits; slack de setup +4,847 ns (pior corner),
-0 erros/latches/critical warnings nas 6 revisões.
+Recursos da principal (Quartus 25.1std.0): 4.412 LEs (9%), 1.843 registradores,
+77 pinos, 12 multiplicadores 9 bits; slack de setup +4,943 ns (pior corner),
+0 erros/latches/critical warnings e Unconstrained Paths = 0 nas 6 revisões
+(`quartus_sta`; os `set_false_path` de KEY/SW/HEX/LEDR usam o curinga `[*]`).
+SHOW_TARGET e ROUND_RESULT duram exatos 3,0 s desde a entrada no estado.
 
 ## Compilar, simular e gravar
 
 ```bash
-make -C sim                 # 11 testbenches (inclui sistema com sensor 3/4 fios)
+make -C sim                 # 12 testbenches (inclui sistema com sensor 3/4 fios)
+make -C sim demo_humano     # partida humana: bounce real, giro contínuo, player_lag
 make -C sim demo_sensor     # demo da partida com sensor (linhas [t=...] + VCD)
 make -C sim demo            # demo da partida com ângulo manual
 project/build.sh Angles-game-in-Verilog-for-DE10-Lite   # ou qualquer revisão acima
@@ -110,7 +114,8 @@ Os `.sof` prontos (na ordem smoke → sensor 3w/4w → manual → jogo sensor
   `sync_debounce_edge`, `bin2bcd`, `seg7_decoder`, `smoke_test_top`,
   `sensor_test_top`.
 - `tb/` — testbenches autoverificáveis (`tb_sistema_sensor` é o de sistema,
-  com o modelo comportamental `adxl345_model`).
+  com o modelo comportamental `adxl345_model`; `tb_demo_humano` é a partida
+  humana com bounce real de 20 ms, giro contínuo e confirmação com lag).
 - `project/` — pinagem (`de10lite_pins.tcl`, fonte única), `.qsf` das
   revisões, `build.sh`/`program.sh`.
 - `docs/` — CONTRATO, DISPLAY, EIXOS, GSENSOR_NOTAS, TESTE_SENSOR, relatórios.
@@ -123,4 +128,6 @@ Os `.sof` prontos (na ordem smoke → sensor 3w/4w → manual → jogo sensor
 3. Sensor: LEDR[1]=devid_ok e SW[4]=1 mostram o DEVID no teste do sensor;
    no jogo, SW[9] mostra par + ângulo ao vivo.
 4. Em simulação: `make -C sim demo_sensor` imprime a partida linha a linha
-   (`[t=...] ESTADO rodada N HEX=[...] LEDR=...`) e gera VCD.
+   (`[t=...] ESTADO rodada N HEX=[...] LEDR=...`) e gera VCD;
+   `make -C sim demo_humano` mostra WAIT_GEN, t_ds e erro de cada rodada
+   com confirmação em movimento (prova do `player_lag`).
