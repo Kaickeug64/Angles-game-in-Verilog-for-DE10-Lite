@@ -38,7 +38,7 @@ project/build.sh sensor_test_4wire                     # gera output_files/senso
 7. **Se LEDR[1] nunca acender com o .sof de 3 fios:** grave o de 4 fios
    (`project/program.sh sensor_test_4wire`) e repita os passos 2–6.
    Na variante de 4 fios, DATA_FORMAT é gravado com 0x08 (sem o bit SPI);
-   na de 3 fios, com 0x18 (manual p.57: a demo seta o bit SPI de 0x31).
+   na de 3 fios, com 0x48 (manual p.57: a demo seta o bit SPI de 0x31).
 8. **Se o DEVID mostrar outro valor** (SW[4]=1): anotar o byte exibido —
    `00`/`FF` constantes sugerem SDIO/SDO preso ou fase de SPI errada
    (recompilação; ver limitações em EIXOS.md). Valor oscilante sugere

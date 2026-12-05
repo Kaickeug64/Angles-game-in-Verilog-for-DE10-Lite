@@ -155,11 +155,11 @@ module tb_adxl345_spi;
         check(sdi4_oe === 1'b1, "4w: SDI (MOSI) dirigido apos transacao");
 
         // ===== 3 FIOS =====
-        // Primeiro escreve DATA_FORMAT=0x18 (SPI=1 entra em 3 fios) via SDI
-        @(negedge clk); cmd3 = 8'h31; wr3 = 8'h18; txlen3 = 3'd2; rxlen3 = 3'd0; start3 = 1'b1;
+        // Primeiro escreve DATA_FORMAT=0x48 (SPI=D6=1 entra em 3 fios) via SDI
+        @(negedge clk); cmd3 = 8'h31; wr3 = 8'h48; txlen3 = 3'd2; rxlen3 = 3'd0; start3 = 1'b1;
         @(negedge clk); start3 = 1'b0;
         wait_done3;
-        check(mod3.regmap[8'h31] === 8'h18, "3w: DATA_FORMAT gravado no modelo");
+        check(mod3.regmap[8'h31] === 8'h48, "3w: DATA_FORMAT gravado no modelo");
         check(mod3.mode3_cur === 1'b1, "3w: modelo comutou para 3 fios");
 
         @(negedge clk); cmd3 = 8'h80; txlen3 = 3'd1; rxlen3 = 3'd1; start3 = 1'b1;

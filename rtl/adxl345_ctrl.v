@@ -4,7 +4,7 @@
 // Sequencia de init (a escrita em DATA_FORMAT vem primeiro porque o bit SPI
 // seleciona 3 fios: sem ela o chip esta em 4 fios no power-on e a resposta
 // nao sairia em SDIO — a demo da Terasic tambem seta esse bit antes de ler):
-//   1. DATA_FORMAT (0x31) = full-res +-2g (0x08); em 3 fios soma o bit SPI (0x18)
+//   1. DATA_FORMAT (0x31) = full-res +-2g (0x08); em 3 fios soma o bit SPI D6 (0x48)
 //   2. Leitura de DEVID (0x00), esperado 0xE5 -> devid_ok
 //   3. BW_RATE (0x2C) = 0x0A (100 Hz)
 //   4. POWER_CTL (0x2D) = 0x08 (modo medir)
@@ -74,7 +74,7 @@ module adxl345_ctrl #(
     );
 
     // Valor de DATA_FORMAT por variante (bit SPI=1 somente em 3 fios)
-    wire [7:0] df_value = (SPI_3WIRE != 0) ? 8'h18 : 8'h08;
+    wire [7:0] df_value = (SPI_3WIRE != 0) ? 8'h48 : 8'h08;
 
     always @(posedge clk) begin
         if (rst) begin

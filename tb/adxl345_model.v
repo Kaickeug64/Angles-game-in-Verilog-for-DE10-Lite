@@ -1,7 +1,7 @@
 // adxl345_model.v (APENAS testbench — nao sintetizar)
 // Modelo comportamental do ADXL345 em SPI modo 3 (CPOL=1, CPHA=1):
 //   - entrada amostrada na subida do SCLK; saida (MISO/SDIO) muda na descida.
-//   - Power-on em 4 fios; o bit SPI (0x10) de DATA_FORMAT (0x31) comuta para
+//   - Power-on em 4 fios; o bit SPI (D6, 0x40) de DATA_FORMAT (0x31) comuta para
 //     3 fios (responde em SDIO) quando escrito — como no chip real.
 //   - Protocolo: byte0 = R/W(7) MB(6) endereco(5:0); MB faz auto-incremento.
 // TBs podem ler regmap[] e ajustar data_x/data_y/data_z hierarquicamente
@@ -94,7 +94,7 @@ module adxl345_model #(
                     if (wr_addr != 7'd0)
                         regmap[wr_addr[5:0]] <= {shift_in[6:0], in_bit};
                     if (wr_addr == 7'h31)
-                        mode3_cur <= shift_in[3]; // bit4 (SPI) do byte escrito
+                        mode3_cur <= shift_in[5]; // bit6 (SPI) do byte escrito
                     wr_addr <= wr_addr + 1'b1;
                 end
             end

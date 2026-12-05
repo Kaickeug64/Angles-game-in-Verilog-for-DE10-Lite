@@ -82,7 +82,7 @@ qualquer rotação/espelhamento de montagem, porque as 12 combinações
    (`sensor_test_3wire` primeiro; `sensor_test_4wire` como plano B).
 2. **DATA_FORMAT escrito antes do DEVID.** A demo seta o bit SPI de
    DATA_FORMAT (0x31) antes de ler dados (p.57). No power-on o chip está em
-   4 fios, então em 3 fios a primeira escrita em DATA_FORMAT (0x18) é o que
+   4 fios, então em 3 fios a primeira escrita em DATA_FORMAT (0x48) é o que
    comuta o SDIO; só depois as leituras voltam em SDIO. Escrever o DEVID
    antes simplesmente não funcionaria em 3 fios. (O modelo de simulação
    reproduz essa comutação.)

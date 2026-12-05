@@ -111,7 +111,7 @@ module tb_adxl345_ctrl;
         check(ok3 === 1'b1 && devid3 === 8'hE5, "3w: devid_ok e DEVID=0xE5");
         check(ok4 === 1'b1 && devid4 === 8'hE5, "4w: devid_ok e DEVID=0xE5");
         check(err3 === 1'b0 && err4 === 1'b0, "sem sensor_error apos init");
-        check(mod3.regmap[8'h31] === 8'h18, "3w: DATA_FORMAT=0x18 no modelo");
+        check(mod3.regmap[8'h31] === 8'h48, "3w: DATA_FORMAT=0x48 no modelo");
         check(mod4.regmap[8'h31] === 8'h08, "4w: DATA_FORMAT=0x08 no modelo");
         check(mod3.regmap[8'h2C] === 8'h0A && mod4.regmap[8'h2C] === 8'h0A, "BW_RATE=0x0A");
         check(mod3.regmap[8'h2D] === 8'h08 && mod4.regmap[8'h2D] === 8'h08, "POWER_CTL=0x08");
