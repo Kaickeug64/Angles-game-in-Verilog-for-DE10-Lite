@@ -18,7 +18,7 @@ TB       := $(wildcard $(ROOT)/tb/tb_*.v)
 MODEL    := $(ROOT)/tb/adxl345_model.v
 BUILD    := build
 
-.PHONY: all clean demo demo_sensor
+.PHONY: all clean demo demo_sensor demo_humano
 
 demo:
 	@mkdir -p $(BUILD)
@@ -32,6 +32,14 @@ demo_sensor:
 	@mkdir -p $(BUILD)
 	$(IVERILOG) -g2001 -DDEMO_SENSOR -o $(BUILD)/tb_demo_sensor.vvp -s tb_demo_partida $(RTL) $(MODEL) $(ROOT)/tb/tb_demo_partida.v
 	$(VVP) $(BUILD)/tb_demo_sensor.vvp
+
+# Partida "humana": debounce real de 20 ms com bounce em KEY/SW[0], angulo
+# girando continuamente em PLAYING e confirmacao com player_lag. O log
+# mostra WAIT_GEN e, por rodada, alvo/erro/t_ds/pontuacao.
+demo_humano:
+	@mkdir -p $(BUILD)
+	$(IVERILOG) -g2001 -o $(BUILD)/tb_demo_humano.vvp -s tb_demo_humano $(RTL) $(MODEL) $(ROOT)/tb/tb_demo_humano.v
+	$(VVP) $(BUILD)/tb_demo_humano.vvp
 
 all:
 	@mkdir -p $(BUILD)
