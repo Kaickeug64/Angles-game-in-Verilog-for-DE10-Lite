@@ -32,7 +32,10 @@ set_global_assignment -name VERILOG_FILE rtl/adxl345_spi_master.v
 set_global_assignment -name VERILOG_FILE rtl/angle_calc.v
 set_global_assignment -name SDC_FILE rtl/angles_game.sdc
 
-set_parameter -name USE_SENSOR -value 0 -to angles_game_top
+# USE_SENSOR=0 via macro NO_SENSOR (padrao do parametro no fonte vira 0;
+# set_parameter nao se aplicou no Quartus 25.1 — comprovado em simulacao
+# de elaboracao: a revisao seguia com USE_SENSOR=1).
+set_global_assignment -name VERILOG_MACRO "NO_SENSOR=1"
 
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top
 set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top

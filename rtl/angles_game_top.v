@@ -23,7 +23,14 @@
 // Verilog-2001.
 
 module angles_game_top #(
-    parameter USE_SENSOR      = 1,          // 1 = sensor; 0 = angulo manual (SW[3:2])
+    // 1 = sensor; 0 = angulo manual (SW[3:2]). A revisao game_manual usa
+    // a macro NO_SENSOR (VERILOG_MACRO), mesmo mecanismo de SPI_4WIRE:
+    // set_parameter nao se aplicou a este parametro no Quartus 25.1.
+`ifdef NO_SENSOR
+    parameter USE_SENSOR      = 0,
+`else
+    parameter USE_SENSOR      = 1,
+`endif
 `ifdef SPI_4WIRE
     parameter SPI_3WIRE       = 0,
 `else

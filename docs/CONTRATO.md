@@ -103,8 +103,11 @@ LEDR: durante PLAYING, barra de tempo (um LED apaga por segundo). FINAL: barra =
 - Ajustes por chave, para não recompilar no laboratório: SW[5] gira 90 graus o par de eixos
   (usa (b,-a) no lugar de (a,b)); SW[6] inverte o eixo a (ângulo vira 180-theta).
   Junto com SW[8:7] cobrem qualquer orientação de montagem do sensor.
-- USE_SENSOR é `parameter` do top (exceção à regra de localparam), para a revisão
-  game_manual sobrescrevê-lo com 0.
+- USE_SENSOR é `parameter` do top (exceção à regra de localparam). A revisão
+  game_manual o sobrescreve com 0 via macro NO_SENSOR (VERILOG_MACRO): em
+  teste real, `set_parameter` foi ignorado pelo Quartus 25.1 para este
+  parâmetro (revisão seguia com USE_SENSOR=1), então vale o mecanismo de
+  macro já comprovado nas revisões de 4 fios.
 - P1 (agente GAME): score_calc refeito com tabelas P/W em localparam e pipeline de
   3 estágios (start/done), lfsr_rng com rejeição (sem warning 10230), clk_tick_gen
   com tick_100ms, sync_debounce_edge com any_edge e ângulo manual SW[3:2] com
