@@ -5,6 +5,8 @@
 # Uso:  make -C sim          (roda todos)
 #       make -C sim clean    (limpa artefatos)
 
+.DEFAULT_GOAL := all
+
 IVERILOG ?= iverilog
 VVP      ?= vvp
 
@@ -13,7 +15,12 @@ RTL      := $(wildcard $(ROOT)/rtl/*.v)
 TB       := $(wildcard $(ROOT)/tb/tb_*.v)
 BUILD    := build
 
-.PHONY: all clean
+.PHONY: all clean demo
+
+demo:
+	@mkdir -p $(BUILD)
+	$(IVERILOG) -g2001 -o $(BUILD)/tb_demo_partida.vvp -s tb_demo_partida $(RTL) $(ROOT)/tb/tb_demo_partida.v
+	$(VVP) $(BUILD)/tb_demo_partida.vvp
 
 all:
 	@mkdir -p $(BUILD)
