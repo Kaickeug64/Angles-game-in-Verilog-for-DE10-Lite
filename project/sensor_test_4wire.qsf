@@ -1,0 +1,23 @@
+# -------------------------------------------------------------------------- #
+# Revisao sensor_test_4wire — teste do ADXL345 em SPI de 4 fios (MOSI/MISO).
+# Top sensor_test_top com SPI_3WIRE=0 via macro SPI_4WIRE (o padrao do
+# parametro no fonte vira 0 quando a macro esta definida; comprovado no
+# Quartus 25.1 com VERILOG_MACRO).
+# Pinos: project/de10lite_pins.tcl (Golden Top / manual Tab. 3-13).
+# -------------------------------------------------------------------------- #
+
+set_global_assignment -name FAMILY "MAX 10"
+set_global_assignment -name DEVICE 10M50DAF484C7G
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE project/de10lite_pins.tcl
+set_global_assignment -name TOP_LEVEL_ENTITY sensor_test_top
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name BOARD "MAX 10 DE10 - Lite"
+set_global_assignment -name VERILOG_MACRO "SPI_4WIRE=1"
+set_global_assignment -name VERILOG_FILE rtl/sensor_test_top.v
+set_global_assignment -name VERILOG_FILE rtl/adxl345_ctrl.v
+set_global_assignment -name VERILOG_FILE rtl/adxl345_spi_master.v
+set_global_assignment -name VERILOG_FILE rtl/angle_calc.v
+set_global_assignment -name VERILOG_FILE rtl/sync_debounce_edge.v
+set_global_assignment -name VERILOG_FILE rtl/bin2bcd.v
+set_global_assignment -name VERILOG_FILE rtl/seg7_decoder.v
+set_global_assignment -name SDC_FILE rtl/sensor_test.sdc
