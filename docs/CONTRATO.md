@@ -23,8 +23,11 @@ e registre a mudança no Log no final.
 - KEY[0]: CONFIRMAR (dispara ao PRESSIONAR).
 - SW[0]: qualquer transição = INICIAR/REINICIAR, vale em qualquer estado (zera tudo).
 - SW[3:2]: ângulo manual (só com USE_SENSOR=0). SW[2]=1 sobe, SW[3]=1 desce, 1 grau a cada 40 ms.
-- SW[8:7]: par de eixos do sensor: 00=XY, 01=XZ, 10=YZ.
-- SW[9]: modo calibração (displays mostram o ângulo ao vivo do sensor).
+- SW[8:7]: par de eixos do sensor: 00=XY, 01=XZ, 10=YZ (11 = XY reservado).
+- SW[5]: sw_rot90 — usa (b,-a) no lugar de (a,b) (desloca a referência 90°).
+- SW[6]: sw_flip — inverte o eixo a (ângulo vira 180-theta).
+- SW[9]: modo calibração (displays mostram o ângulo ao vivo e o par de eixos
+  selecionado em qualquer estado, sem alterar o estado do jogo; docs/DISPLAY.md).
 
 ## 3. Regras do jogo
 - Estados: IDLE, WAIT_GEN, SHOW_TARGET (3 s), PLAYING (10 s), ROUND_RESULT (~3 s), FINAL.
@@ -51,12 +54,23 @@ Sensor (módulo adxl345_ctrl):
   Convenção física de eixos e de 0 grau: docs/EIXOS.md (definida pelo agente SENSOR).
 Lado do jogo (top):
   player_live[7:0], player_lag[7:0], player_valid.
-  Com USE_SENSOR=0: live = lag = ângulo manual (inicia em 90), valid = 1.
-  O display mostra player_live. Ao confirmar, a pontuação usa player_lag (o clique no botão
-  mexe a placa).
-  No top, a integração está marcada com "INTEGRACAO: ligar angle_calc aqui".
-  Parâmetros do top: USE_SENSOR (default 0) e CLK_FREQ_HZ (default 50_000_000;
-  reduzido apenas em simulação para acelerar os timers).
+  Com USE_SENSOR=1 (default; revisões principal e game_sensor_4wire):
+  live/lag/valid vêm de angle_calc (angle_calc mantém o último valor válido
+  quando angle_valid=0) e os pinos GSENSOR_* reais são dirigidos por
+  adxl345_ctrl (SDI bidirecional em 3 fios; MOSI/MISO em 4 fios).
+  Com USE_SENSOR=0 (revisão game_manual): live = lag = ângulo manual
+  (inicia em 90), valid = 1 — comportamento idêntico ao P1 — e os pinos
+  GSENSOR_* ficam inativos (CS_N=1, SCLK=1, SDI/SDO em alta impedância).
+  O display mostra player_live (tracos se player_valid=0). Ao confirmar, a
+  pontuação usa player_lag (o clique no botão mexe a placa).
+  Parâmetros do top: USE_SENSOR (default 1), SPI_3WIRE (default 1; a revisão
+  game_sensor_4wire usa 0 via macro SPI_4WIRE, como as revisões de teste),
+  CLK_FREQ_HZ (default 50_000_000; reduzido apenas em simulação) e os
+  temporizadores do sensor SENSOR_POR_CYCLES/POLL_CYCLES/RETRY_CYCLES/
+  TIMEOUT_CYCLES/SPI_HALF_CYCLES (defaults = hardware; reduzidos só em
+  simulação). Revisões Quartus: principal (3 fios, USE_SENSOR=1),
+  game_sensor_4wire (USE_SENSOR=1, SPI_3WIRE=0), game_manual (USE_SENSOR=0),
+  smoke_test, sensor_test_3wire, sensor_test_4wire.
 
 Módulo score_calc (interface final):
   entradas: clk, rst, start, target[7:0], player[7:0], time_ds[7:0] (0..100)
@@ -97,3 +111,11 @@ LEDR: durante PLAYING, barra de tempo (um LED apaga por segundo). FINAL: barra =
   autorepeat de 40 ms. FSM extraída para game_fsm (6 estados, 3 rodadas, média).
   Revisão Quartus game_manual criada (project/game_manual.qsf, USE_SENSOR=0).
   Layout final em docs/DISPLAY.md. Simulação: make -C sim (7 TBs) e make -C sim demo.
+- P3+P4 (integração): merge de feature/sensor (adxl345_ctrl/spi_master,
+  angle_calc, sensor_test_top, modelo ADXL345) mantendo as 5 revisões
+  anteriores; angles_game_top integra o sensor (USE_SENSOR default 1,
+  SPI_3WIRE default 1, SW[9:5] do sensor, modo calibração SW[9], tracos com
+  player_valid=0) e a revisão game_sensor_4wire é criada (macro SPI_4WIRE).
+  seg7_decoder ganha os códigos 20='X' e 21='Z' (display de calibração).
+  Validação de sistema em tb/tb_sistema_sensor.v (3 e 4 fios) e
+  `make -C sim demo_sensor`. Simulação total: make -C sim.

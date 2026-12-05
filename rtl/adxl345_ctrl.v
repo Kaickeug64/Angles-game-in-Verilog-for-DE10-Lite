@@ -19,7 +19,8 @@ module adxl345_ctrl #(
     parameter POR_CYCLES     = 500000,    // espera pos-reset antes da 1a transacao
     parameter POLL_CYCLES    = 500000,    // intervalo entre rajadas (~100 Hz)
     parameter RETRY_CYCLES   = 5000000,   // espera entre retentativas de init
-    parameter TIMEOUT_CYCLES = 100000     // watchdog por transacao SPI
+    parameter TIMEOUT_CYCLES = 100000,    // watchdog por transacao SPI
+    parameter SPI_HALF_CYCLES = 13        // meio-periodo do SCLK (13 -> 1,92 MHz)
 )(
     input  wire              clk,         // 50 MHz
     input  wire              rst,         // reset sincrono ativo em alto
@@ -61,7 +62,7 @@ module adxl345_ctrl #(
     wire       spi_busy, spi_done;
     wire [47:0] spi_rx;
 
-    adxl345_spi_master #(.SPI_3WIRE(SPI_3WIRE)) u_spi (
+    adxl345_spi_master #(.SPI_3WIRE(SPI_3WIRE), .HALF_CYCLES(SPI_HALF_CYCLES)) u_spi (
         .clk(clk), .rst(rst), .start(spi_start_r), .abort(spi_abort_r),
         .cmd_byte(spi_cmd_r), .wr_data(spi_wr_r),
         .tx_len(spi_txlen_r), .rx_len(spi_rxlen_r),

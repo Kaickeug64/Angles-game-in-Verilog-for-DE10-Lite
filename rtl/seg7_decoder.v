@@ -13,6 +13,8 @@
 //   17    -> '-' (traco)
 //   18    -> branco (apagado)
 //   19    -> 'E'
+//   20    -> 'X'   (modo calibracao: par de eixos)
+//   21    -> 'Z'   (modo calibracao: par de eixos)
 // Verilog-2001.
 
 module seg7_decoder (
@@ -45,6 +47,8 @@ module seg7_decoder (
             5'd17: pat = 7'h40; // -
             5'd18: pat = 7'h00; // branco
             5'd19: pat = 7'h79; // E
+            5'd20: pat = 7'h36; // X (b,c,e,f,g)
+            5'd21: pat = 7'h5D; // Z (a,g,e,d)
             default: pat = 7'h00;
         endcase
     end

@@ -5,17 +5,38 @@
 //   KEY[1] = GERAR alvo (dispara ao pressionar, ativo-baixo invertido)
 //   KEY[0] = CONFIRMAR (dispara ao pressionar)
 //   SW[0]  = INICIAR/REINICIAR (qualquer transicao, em qualquer estado)
-//   SW[2]  = angulo manual sobe   (autorepeat 40 ms/grau)
-//   SW[3]  = angulo manual desce  (autorepeat 40 ms/grau)
+//   SW[2]  = angulo manual sobe   (autorepeat 40 ms/grau, so USE_SENSOR=0)
+//   SW[3]  = angulo manual desce  (autorepeat 40 ms/grau, so USE_SENSOR=0)
+//   SW[8:7]= par de eixos do sensor (00=XY 01=XZ 10=YZ)
+//   SW[5]  = sw_rot90 (usa (b,-a) no lugar de (a,b): desloca 90 graus)
+//   SW[6]  = sw_flip  (angulo vira 180-theta)
+//   SW[9]  = modo calibracao (displays: angulo ao vivo + par selecionado)
 //
-// Com USE_SENSOR=0 o angulo do jogador vem das chaves SW[3:2], inicia em 90.
-// A integracao com o sensor fica no ponto marcado "INTEGRACAO: ligar angle_calc aqui".
+// USE_SENSOR=1 (revisao principal): angulo vem de adxl345_ctrl+angle_calc.
+// USE_SENSOR=0 (revisao game_manual): angulo manual SW[3:2], inicia em 90,
+//   e os pinos GSENSOR_* ficam inativos (CS_N=1, SCLK=1, SDI/SDO em Z).
+// SPI_3WIRE=1: SDI bidirecional (SDIO). SPI_3WIRE=0: SDI=MOSI, SDO=MISO.
+// Com player_valid=0 (sem gravidade suficiente no plano) os displays de
+// angulo mostram tracos e o jogo usa o ultimo valor valido (angle_calc ja
+// mantem angle_live/angle_lag nesse caso).
 //
 // Verilog-2001.
 
 module angles_game_top #(
-    parameter USE_SENSOR      = 0,          // 0 = angulo manual (SW[3:2])
-    parameter integer CLK_FREQ_HZ = 50000000
+    parameter USE_SENSOR      = 1,          // 1 = sensor; 0 = angulo manual (SW[3:2])
+`ifdef SPI_4WIRE
+    parameter SPI_3WIRE       = 0,
+`else
+    parameter SPI_3WIRE       = 1,
+`endif
+    parameter integer CLK_FREQ_HZ = 50000000,
+    // Temporizacao do sensor em ciclos de clk (padrao = hardware; a TB de
+    // sistema reduz so para acelerar a simulacao, como CLK_FREQ_HZ).
+    parameter integer SENSOR_POR_CYCLES     = 500000,
+    parameter integer SENSOR_POLL_CYCLES    = 500000,
+    parameter integer SENSOR_RETRY_CYCLES   = 5000000,
+    parameter integer SENSOR_TIMEOUT_CYCLES = 100000,
+    parameter integer SPI_HALF_CYCLES       = 13
 )(
     input  wire        MAX10_CLK1_50,
     input  wire [1:0]  KEY,
@@ -55,6 +76,8 @@ module angles_game_top #(
     localparam [4:0] CH_c     = 5'd16;
     localparam [4:0] CH_DASH  = 5'd17;
     localparam [4:0] CH_BLANK = 5'd18;
+    localparam [4:0] CH_X     = 5'd20;
+    localparam [4:0] CH_Z     = 5'd21;
 
     // ---------- Ticks ----------
     wire tick_1ms, tick_10ms, tick_100ms, tick_1s;
@@ -122,6 +145,30 @@ module angles_game_top #(
         .any_edge    ()
     );
 
+    // ---------- Chaves do sensor (SW[9:5], nivel apos debounce 20 ms) ----------
+    wire sw9_cal, sw8_lvl, sw7_lvl, sw6_flip, sw5_rot90;
+    sync_debounce_edge #(.DEBOUNCE_MS(20), .CLK_FREQ_HZ(CLK_FREQ_HZ)) u_db_sw9 (
+        .clk(MAX10_CLK1_50), .rst(rst), .async_in(SW[9]), .sync_out(sw9_cal),
+        .rising_edge(), .falling_edge(), .any_edge()
+    );
+    sync_debounce_edge #(.DEBOUNCE_MS(20), .CLK_FREQ_HZ(CLK_FREQ_HZ)) u_db_sw8 (
+        .clk(MAX10_CLK1_50), .rst(rst), .async_in(SW[8]), .sync_out(sw8_lvl),
+        .rising_edge(), .falling_edge(), .any_edge()
+    );
+    sync_debounce_edge #(.DEBOUNCE_MS(20), .CLK_FREQ_HZ(CLK_FREQ_HZ)) u_db_sw7 (
+        .clk(MAX10_CLK1_50), .rst(rst), .async_in(SW[7]), .sync_out(sw7_lvl),
+        .rising_edge(), .falling_edge(), .any_edge()
+    );
+    sync_debounce_edge #(.DEBOUNCE_MS(20), .CLK_FREQ_HZ(CLK_FREQ_HZ)) u_db_sw6 (
+        .clk(MAX10_CLK1_50), .rst(rst), .async_in(SW[6]), .sync_out(sw6_flip),
+        .rising_edge(), .falling_edge(), .any_edge()
+    );
+    sync_debounce_edge #(.DEBOUNCE_MS(20), .CLK_FREQ_HZ(CLK_FREQ_HZ)) u_db_sw5 (
+        .clk(MAX10_CLK1_50), .rst(rst), .async_in(SW[5]), .sync_out(sw5_rot90),
+        .rising_edge(), .falling_edge(), .any_edge()
+    );
+    wire [1:0] axis_sel = {sw8_lvl, sw7_lvl};
+
     // ---------- Angulo manual (SW[3:2], autorepeat 40 ms) ----------
     localparam [7:0] ANGLE_MIN  = 8'd0;
     localparam [7:0] ANGLE_MAX  = 8'd180;
@@ -162,11 +209,72 @@ module angles_game_top #(
     wire [7:0] player_lag;
     wire       player_valid;
 
-    // INTEGRACAO: ligar angle_calc aqui (branch do agente SENSOR).
-    // Enquanto o sensor nao esta integrado, USE_SENSOR=0 usa o angulo manual.
-    assign player_live  = manual_angle;
-    assign player_lag   = manual_angle;
-    assign player_valid = 1'b1;
+    // Status do sensor (so com USE_SENSOR=1; usados pela TB de bancada/sistema)
+    wire        sens_init_done;
+    wire        sens_devid_ok;
+    wire        sens_error;
+    wire [7:0]  sens_devid;
+
+    generate
+        if (USE_SENSOR != 0) begin : g_sensor
+            wire signed [15:0] sens_ax, sens_ay, sens_az;
+            wire               sens_sample_valid;
+            wire               spi_cs_n, spi_sclk, spi_sdi_val, spi_sdi_oe;
+            wire [7:0]         sens_live, sens_lag;
+            wire               sens_valid, sens_update;
+
+            adxl345_ctrl #(
+                .SPI_3WIRE(SPI_3WIRE),
+                .POR_CYCLES(SENSOR_POR_CYCLES),
+                .POLL_CYCLES(SENSOR_POLL_CYCLES),
+                .RETRY_CYCLES(SENSOR_RETRY_CYCLES),
+                .TIMEOUT_CYCLES(SENSOR_TIMEOUT_CYCLES),
+                .SPI_HALF_CYCLES(SPI_HALF_CYCLES)
+            ) u_sensor (
+                .clk(MAX10_CLK1_50), .rst(rst), .devid_byte(sens_devid),
+                .ax(sens_ax), .ay(sens_ay), .az(sens_az),
+                .sample_valid(sens_sample_valid),
+                .init_done(sens_init_done), .devid_ok(sens_devid_ok),
+                .sensor_error(sens_error),
+                .spi_cs_n(spi_cs_n), .spi_sclk(spi_sclk),
+                .spi_sdi_val(spi_sdi_val), .spi_sdi_oe(spi_sdi_oe),
+                .spi_sdo_in(GSENSOR_SDO), .spi_sdio_in(GSENSOR_SDI)
+            );
+
+            angle_calc u_angle (
+                .clk(MAX10_CLK1_50), .rst(rst),
+                .ax(sens_ax), .ay(sens_ay), .az(sens_az),
+                .sample_valid(sens_sample_valid),
+                .axis_sel(axis_sel), .sw_rot90(sw5_rot90), .sw_flip(sw6_flip),
+                .angle_live(sens_live), .angle_lag(sens_lag),
+                .angle_valid(sens_valid), .angle_update(sens_update)
+            );
+
+            // angle_calc mantem o ultimo valor valido quando angle_valid=0,
+            // logo player_live/player_lag ja sao o "ultimo valido" do jogo.
+            assign player_live  = sens_live;
+            assign player_lag   = sens_lag;
+            assign player_valid = sens_valid;
+
+            assign GSENSOR_CS_N = spi_cs_n;
+            assign GSENSOR_SCLK = spi_sclk;
+            assign GSENSOR_SDI  = spi_sdi_oe ? spi_sdi_val : 1'bz;
+            assign GSENSOR_SDO  = 1'bz;
+        end else begin : g_manual
+            assign sens_init_done = 1'b0;
+            assign sens_devid_ok  = 1'b0;
+            assign sens_error     = 1'b0;
+            assign sens_devid     = 8'd0;
+            assign player_live    = manual_angle;
+            assign player_lag     = manual_angle;
+            assign player_valid   = 1'b1;
+            assign GSENSOR_CS_N   = 1'b1;
+            assign GSENSOR_SCLK   = 1'b1;
+            assign GSENSOR_SDI    = 1'bz;
+            assign GSENSOR_SDO    = 1'bz;
+        end
+    endgenerate
+    // GSENSOR_INT nao e usado (leitura do ADXL345 por polling a ~100 Hz).
 
     // ---------- Sorteio de alvo ----------
     wire [7:0] rng_angle;
@@ -299,9 +407,16 @@ module angles_game_top #(
                 ch5 = {1'b0, tgt_h};
                 ch4 = {1'b0, tgt_t};
                 ch3 = {1'b0, tgt_o};
-                ch2 = {1'b0, liv_h};
-                ch1 = {1'b0, liv_t};
-                ch0 = {1'b0, liv_o};
+                if (player_valid) begin
+                    ch2 = {1'b0, liv_h};
+                    ch1 = {1'b0, liv_t};
+                    ch0 = {1'b0, liv_o};
+                end else begin
+                    // Sem gravidade suficiente no plano: tracos no lugar do angulo
+                    ch2 = CH_DASH;
+                    ch1 = CH_DASH;
+                    ch0 = CH_DASH;
+                end
             end
 
             S_ROUND_RESULT: begin
@@ -326,9 +441,15 @@ module angles_game_top #(
                     ch5 = {1'b0, tgt_h};
                     ch4 = {1'b0, tgt_t};
                     ch3 = {1'b0, tgt_o};
-                    ch2 = {1'b0, liv_h};
-                    ch1 = {1'b0, liv_t};
-                    ch0 = {1'b0, liv_o};
+                    if (player_valid) begin
+                        ch2 = {1'b0, liv_h};
+                        ch1 = {1'b0, liv_t};
+                        ch0 = {1'b0, liv_o};
+                    end else begin
+                        ch2 = CH_DASH;
+                        ch1 = CH_DASH;
+                        ch0 = CH_DASH;
+                    end
                 end
             end
 
@@ -362,6 +483,25 @@ module angles_game_top #(
                 ch5 = CH_BLANK;
             end
         endcase
+
+        // Modo calibracao (SW[9]): vale em qualquer estado e NAO altera o
+        // jogo. HEX5='c', HEX4/HEX3 = par de eixos selecionado (XY/XZ/YZ;
+        // axis_sel=11 cai em XY, como em angle_calc), HEX2..0 = angulo vivo
+        // (tracos se player_valid=0).
+        if (sw9_cal) begin
+            ch5 = CH_c;
+            ch4 = (axis_sel == 2'b10) ? CH_Y : CH_X;
+            ch3 = (axis_sel == 2'b00) ? CH_Y : CH_Z;
+            if (player_valid) begin
+                ch2 = {1'b0, liv_h};
+                ch1 = {1'b0, liv_t};
+                ch0 = {1'b0, liv_o};
+            end else begin
+                ch2 = CH_DASH;
+                ch1 = CH_DASH;
+                ch0 = CH_DASH;
+            end
+        end
     end
 
     // ---------- Decoders 7-seg (ativo baixo) ----------
@@ -389,12 +529,5 @@ module angles_game_top #(
     end
 
     assign LEDR = ledr_r;
-
-    // ---------- GSENSOR (inativo enquanto sensor nao integrado) ----------
-    assign GSENSOR_CS_N  = 1'b1;
-    assign GSENSOR_SCLK  = 1'b1;
-    assign GSENSOR_SDI   = 1'bz;
-    assign GSENSOR_SDO   = 1'bz;
-    // GSENSOR_INT nao usado com USE_SENSOR=0.
 
 endmodule

@@ -32,6 +32,23 @@ nível baixo (`seg7_decoder`), e o ponto decimal fica sempre apagado.
 
 - `ROUND_RESULT` alterna a cada 1 s entre os ângulos e a pontuação da rodada.
 - Ângulos e alvo são sempre exibidos com 3 dígitos (zeros à esquerda).
+- Com `player_valid=0` (sensor sem gravidade suficiente no plano, p.ex.
+  placa deitada com o par XY), os dígitos do ângulo mostram `---` em
+  `PLAYING` e na vista de ângulos do `ROUND_RESULT`; o jogo continua usando
+  o último valor válido. Com `USE_SENSOR=0` (manual) `player_valid` é sempre 1.
+
+## Modo calibração (`SW[9]`)
+
+Vale em **qualquer estado** e não altera o estado do jogo (só o display):
+
+| HEX5 | HEX4 | HEX3 | HEX2 | HEX1 | HEX0 |
+|---|---|---|---|---|---|
+| c | 1ª letra do par | 2ª letra do par | ângulo vivo centena | dezena | unidade |
+
+- Par de eixos: `XY` (SW[8:7]=00 ou 11), `XZ` (01), `YZ` (10).
+- Com `player_valid=0`, HEX2..0 mostram `---`.
+- Serve para casar a convenção de eixos à montagem real com SW[8:7]/SW[5]/SW[6]
+  sem recompilar (ver `docs/EIXOS.md`).
 - Pontuação e total usam supressão de zeros à esquerda; o dígito da unidade é
   sempre mostrado (`0` aparece como `0`, `57` como `57`, `1000` como `1000`).
 - O `S` do FINAL compartilha o padrão de 7 segmentos com o dígito `5`; a

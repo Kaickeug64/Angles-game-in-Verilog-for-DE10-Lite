@@ -1,6 +1,6 @@
 # -------------------------------------------------------------------------- #
 # Revisao game_manual: mesmo top angles_game_top com angulo manual.
-# USE_SENSOR forcado a 0. A revisao principal usa o default do RTL (0).
+# USE_SENSOR forcado a 0. A revisao principal usa o padrao do RTL (1).
 # -------------------------------------------------------------------------- #
 
 set_global_assignment -name FAMILY "MAX 10"
@@ -27,6 +27,9 @@ set_global_assignment -name VERILOG_FILE rtl/lfsr_rng.v
 set_global_assignment -name VERILOG_FILE rtl/score_calc.v
 set_global_assignment -name VERILOG_FILE rtl/bin2bcd.v
 set_global_assignment -name VERILOG_FILE rtl/seg7_decoder.v
+set_global_assignment -name VERILOG_FILE rtl/adxl345_ctrl.v
+set_global_assignment -name VERILOG_FILE rtl/adxl345_spi_master.v
+set_global_assignment -name VERILOG_FILE rtl/angle_calc.v
 set_global_assignment -name SDC_FILE rtl/angles_game.sdc
 
 set_parameter -name USE_SENSOR -value 0 -to angles_game_top
