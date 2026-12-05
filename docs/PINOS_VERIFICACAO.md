@@ -6,49 +6,50 @@
 `/home/kaick/Área de trabalho/UFLA/2semestre/LabCircuitosDigitais/for_example_restored/`)
 e `DE10_LITE_Golden_Top.v` (mesma pasta / `ESTUDOS_PROGRAMAÇÃO/Verilog/Projeto 1/`).
 
-## Situação da verificação independente  ⚠️ BLOQUEADA
+**Verificação independente:** `docs/terasic/DE10-Lite_User_Manual.pdf` (Terasic, June 5, 2020),
+tabelas 3-2 (clock, p.24), 3-3 (push-buttons, p.25), 3-4 (switches, p.26), 3-5 (LEDs, p.27),
+3-6 (7-segmentos, p.28-29) e 3-13 (acelerômetro, p.39).
 
-O diretório `docs/terasic/` **não existe** no repositório nem na máquina local
-(também consta no `.gitignore`). O **manual (tabela de pinos)** e o **esquemático em PDF**
-do System CD **não estão disponíveis offline**, e o acesso a `terasic.com.tw` falhou.
-Portanto a segunda passada a partir do manual/esquemático **não pôde ser feita**.
+## Situação da verificação independente
 
-- Nenhum pino foi **inventado**: todos vêm do `.qsf` oficial do Golden Top.
-- As colunas "manual" e "esquemático" ficam **PENDENTES** até o material estar disponível.
-- Regra respeitada: "se não conseguir confirmar um pino, PARE nele e deixe TODO".
+O **manual** está disponível em `docs/terasic/DE10-Lite_User_Manual.pdf` e foi conferido
+(`pdftotext -layout`): **todos os pinos do Golden Top batem com o manual, nenhuma divergência**.
+
+O **esquemático em PDF** do System CD **não está disponível** (só o manual está em
+`docs/terasic/`). Portanto a coluna "Esquemático" permanece **PENDENTE**; nenhum pino foi
+inventado e a regra "se não conseguir confirmar um pino, PARE nele" continua valendo para
+essa coluna.
 
 ## Tabela de pinos
 
 | Sinal | Golden Top (.qsf) | Manual (tabela) | Esquemático (PDF) | Status |
 |---|---|---|---|---|
-| MAX10_CLK1_50 | PIN_P11 | (n/d) | (n/d) | PENDENTE |
-| KEY[0] | PIN_B8 | (n/d) | (n/d) | PENDENTE |
-| KEY[1] | PIN_A7 | (n/d) | (n/d) | PENDENTE |
-| SW[0] | PIN_C10 | (n/d) | (n/d) | PENDENTE |
-| SW[1] | PIN_C11 | (n/d) | (n/d) | PENDENTE |
-| SW[2] | PIN_D12 | (n/d) | (n/d) | PENDENTE |
-| SW[3] | PIN_C12 | (n/d) | (n/d) | PENDENTE |
-| SW[4] | PIN_A12 | (n/d) | (n/d) | PENDENTE |
-| SW[5] | PIN_B12 | (n/d) | (n/d) | PENDENTE |
-| SW[6] | PIN_A13 | (n/d) | (n/d) | PENDENTE |
-| SW[7] | PIN_A14 | (n/d) | (n/d) | PENDENTE |
-| SW[8] | PIN_B14 | (n/d) | (n/d) | PENDENTE |
-| SW[9] | PIN_F15 | (n/d) | (n/d) | PENDENTE |
-| HEX0[0..7] | C14 E15 C15 C16 E16 D17 C17 D15 | (n/d) | (n/d) | PENDENTE |
-| HEX1[0..7] | C18 D18 E18 B16 A17 A18 B17 A16 | (n/d) | (n/d) | PENDENTE |
-| HEX2[0..7] | B20 A20 B19 A21 B21 C22 B22 A19 | (n/d) | (n/d) | PENDENTE |
-| HEX3[0..7] | F21 E22 E21 C19 C20 D19 E17 D22 | (n/d) | (n/d) | PENDENTE |
-| HEX4[0..7] | F18 E20 E19 J18 H19 F19 F20 F17 | (n/d) | (n/d) | PENDENTE |
-| HEX5[0..7] | J20 K20 L18 N18 M20 N19 N20 L19 | (n/d) | (n/d) | PENDENTE |
-| LEDR[0..9] | A8 A9 A10 B10 D13 C13 E14 D14 A11 B11 | (n/d) | (n/d) | PENDENTE |
-| GSENSOR_CS_N | PIN_AB16 | (n/d) | (n/d) | PENDENTE |
-| GSENSOR_SCLK | PIN_AB15 | (n/d) | (n/d) | PENDENTE |
-| GSENSOR_SDI | PIN_V11 | (n/d) | (n/d) | PENDENTE |
-| GSENSOR_SDO | PIN_V12 | (n/d) | (n/d) | PENDENTE |
-| GSENSOR_INT[1] | PIN_Y14 | (n/d) | (n/d) | PENDENTE |
-| GSENSOR_INT[2] | PIN_Y13 | (n/d) | (n/d) | PENDENTE |
-
-(n/d) = não disponível localmente.
+| MAX10_CLK1_50 | PIN_P11 | PIN_P11 | CD ausente | MANUAL OK; esquema PENDENTE |
+| KEY[0] | PIN_B8 | PIN_B8 | CD ausente | MANUAL OK; esquema PENDENTE |
+| KEY[1] | PIN_A7 | PIN_A7 | CD ausente | MANUAL OK; esquema PENDENTE |
+| SW[0] | PIN_C10 | PIN_C10 | CD ausente | MANUAL OK; esquema PENDENTE |
+| SW[1] | PIN_C11 | PIN_C11 | CD ausente | MANUAL OK; esquema PENDENTE |
+| SW[2] | PIN_D12 | PIN_D12 | CD ausente | MANUAL OK; esquema PENDENTE |
+| SW[3] | PIN_C12 | PIN_C12 | CD ausente | MANUAL OK; esquema PENDENTE |
+| SW[4] | PIN_A12 | PIN_A12 | CD ausente | MANUAL OK; esquema PENDENTE |
+| SW[5] | PIN_B12 | PIN_B12 | CD ausente | MANUAL OK; esquema PENDENTE |
+| SW[6] | PIN_A13 | PIN_A13 | CD ausente | MANUAL OK; esquema PENDENTE |
+| SW[7] | PIN_A14 | PIN_A14 | CD ausente | MANUAL OK; esquema PENDENTE |
+| SW[8] | PIN_B14 | PIN_B14 | CD ausente | MANUAL OK; esquema PENDENTE |
+| SW[9] | PIN_F15 | PIN_F15 | CD ausente | MANUAL OK; esquema PENDENTE |
+| HEX0[0..7] | C14 E15 C15 C16 E16 D17 C17 D15 | C14 E15 C15 C16 E16 D17 C17 D15 | CD ausente | MANUAL OK; esquema PENDENTE |
+| HEX1[0..7] | C18 D18 E18 B16 A17 A18 B17 A16 | C18 D18 E18 B16 A17 A18 B17 A16 | CD ausente | MANUAL OK; esquema PENDENTE |
+| HEX2[0..7] | B20 A20 B19 A21 B21 C22 B22 A19 | B20 A20 B19 A21 B21 C22 B22 A19 | CD ausente | MANUAL OK; esquema PENDENTE |
+| HEX3[0..7] | F21 E22 E21 C19 C20 D19 E17 D22 | F21 E22 E21 C19 C20 D19 E17 D22 | CD ausente | MANUAL OK; esquema PENDENTE |
+| HEX4[0..7] | F18 E20 E19 J18 H19 F19 F20 F17 | F18 E20 E19 J18 H19 F19 F20 F17 | CD ausente | MANUAL OK; esquema PENDENTE |
+| HEX5[0..7] | J20 K20 L18 N18 M20 N19 N20 L19 | J20 K20 L18 N18 M20 N19 N20 L19 | CD ausente | MANUAL OK; esquema PENDENTE |
+| LEDR[0..9] | A8 A9 A10 B10 D13 C13 E14 D14 A11 B11 | A8 A9 A10 B10 D13 C13 E14 D14 A11 B11 | CD ausente | MANUAL OK; esquema PENDENTE |
+| GSENSOR_CS_N | PIN_AB16 | PIN_AB16 | CD ausente | MANUAL OK; esquema PENDENTE |
+| GSENSOR_SCLK | PIN_AB15 | PIN_AB15 | CD ausente | MANUAL OK; esquema PENDENTE |
+| GSENSOR_SDI | PIN_V11 | PIN_V11 | CD ausente | MANUAL OK; esquema PENDENTE |
+| GSENSOR_SDO | PIN_V12 | PIN_V12 | CD ausente | MANUAL OK; esquema PENDENTE |
+| GSENSOR_INT[1] | PIN_Y14 | PIN_Y14 | CD ausente | MANUAL OK; esquema PENDENTE |
+| GSENSOR_INT[2] | PIN_Y13 | PIN_Y13 | CD ausente | MANUAL OK; esquema PENDENTE |
 
 ## Polaridade e direção
 
@@ -57,17 +58,17 @@ Portanto a segunda passada a partir do manual/esquemático **não pôde ser feit
 | KEY | Ativo-baixo (pressionado = 0); entrada | Golden Top `.v`: `input [1:0] KEY` |
 | HEX | Ativo-baixo (0 acende); saída; bit[7] = ponto decimal ativo-baixo | `seg7_decoder.v` |
 | LEDR | Ativo-alto; saída | Golden Top `.v`: `output [9:0] LEDR` |
-| GSENSOR_CS_N | Saída (FPGA -> ADXL345). CS_N baixo seleciona SPI; alto = I2C | ADXL345: CS alta = I2C |
+| GSENSOR_CS_N | Saída (FPGA -> ADXL345). CS_N baixo seleciona SPI; alto = I2C | ADXL345: CS alta = I2C (manual p.39) |
 | GSENSOR_SCLK | Saída (clock SPI mode 3) | ADXL345 SPI |
 | GSENSOR_SDI | MOSI — entrada do ADXL345 (saída do FPGA). Golden Top declara `inout` | Golden Top `.v` |
 | GSENSOR_SDO | MISO — saída do ADXL345 (entrada do FPGA). Golden Top declara `inout` | Golden Top `.v` |
 | GSENSOR_INT[2:1] | Entrada (interrupções do sensor) | Golden Top `.v`: `input [2:1]` |
 
 ### Seleção SPI/I2C pelo CS_N
-No ADXL345, o pino CS deve estar em nível alto (ou em flutuação com pull-up) para
-selecionar I²C; nível baixo seleciona SPI. O esquemático do System CD não está
-disponível para confirmar o pull-up/strap na placa, então este ponto permanece
-**PENDENTE** de verificação no PDF.
+O manual (p.39) confirma: `GSENSOR_CS_N` alto = modo I²C; baixo = modo SPI. Com
+`GSENSOR_SDO` alto o endereço I²C de 7 bits é 0x1D (0x3A escrita / 0x3B leitura); com
+`GSENSOR_SDO` baixo é 0x53 (0xA6 escrita / 0xA7 leitura). O pull-up/strap físico da placa
+continua **PENDENTE** de verificação no esquemático (CD ausente).
 
 ## Divergências conhecidas entre o repositório e o CONTRATO (não de pinagem)
 

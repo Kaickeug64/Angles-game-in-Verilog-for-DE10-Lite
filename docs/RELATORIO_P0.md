@@ -20,10 +20,15 @@ Exemplos:
 
 ## Divergências manual / esquemático / demo
 
-⚠️ **`docs/terasic/` não existe no repositório nem na máquina** (está no `.gitignore`), e
-`terasic.com.tw` está inacessível. O **manual (tabela de pinos)** e o **esquemático PDF** não
-puderam ser consultados, então a verificação independente ficou **PENDENTE**
-(documentada em `docs/PINOS_VERIFICACAO.md`). Nenhum pino foi inventado.
+**Manual (P0b):** `docs/terasic/DE10-Lite_User_Manual.pdf` foi consultado com
+`pdftotext -layout`. As tabelas 3-2 a 3-6 e 3-13 (p.24-29 e p.39) foram comparadas com o
+Golden Top: **todos os pinos batem, nenhuma divergência**. A coluna "Manual" de
+`docs/PINOS_VERIFICACAO.md` está preenchida.
+
+**Esquemático:** o PDF do System CD **não está disponível** (`docs/terasic/` só tem o
+manual). A coluna "Esquemático" permanece **PENDENTE** ("CD ausente") e nenhum pino foi
+inventado. A demo do G-sensor também não está no repositório; o que o manual diz sobre ela
+está em `docs/GSENSOR_NOTAS.md`.
 
 Também registrado:
 
@@ -48,6 +53,8 @@ A simulação (`make -C sim`) roda os 4 testbenches (`tb_angles_game_top`, `tb_b
 
 ## Gravar o smoke_test na placa
 
+SOF gerado (P0b): `output_files/smoke_test.sof`
+
 ```
 project/build.sh smoke_test
 project/program.sh smoke_test
@@ -61,9 +68,12 @@ quartus_pgm -m jtag -o "p;output_files/smoke_test.sof"
 
 ## Observações de implementação
 
-- `build.sh`/`program.sh` compilam/gravam numa cópia ASCII em `/tmp/opencode`, porque o caminho
-  do repositório ("Área de trabalho", com acento e espaço) quebra o Tcl do Quartus
-  ("Specify a legal project name").
+- `build.sh`/`program.sh` agora compilam **no lugar** quando o caminho absoluto do repositório
+  é ASCII imprimível e sem espaços (`$HOME/projetos/angle_game` é). Se houver acento ou espaço,
+  usam um diretório temporário único por repositório (`/tmp/opencode/qbuild_<hash-do-caminho>_<revisão>`)
+  e copiam `.sof`/relatórios de volta para `output_files/`. O hash do caminho absoluto evita
+  colisão entre builds simultâneos de worktrees diferentes. O script imprime o caminho final
+  do `.sof`.
 
 ## Commits
 
