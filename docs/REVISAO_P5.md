@@ -334,5 +334,41 @@ do `tb_score_calc.v`):
 
 ## Correções aplicadas (somente CRÍTICO, uma por commit)
 
-A preencher conforme as correções forem feitas (hash, arquivos,
-`make -C sim` e builds afetados de cada uma, regeneração dos .sof).
+Relatório inicial commitado em `96bf164` antes de qualquer correção.
+(Entre o relatório e a primeira correção, um merge externo resolveu um
+conflito de README em `8f06f52` — sem relação com esta revisão.)
+
+1. **P5-C1** — commit `65d6d58`
+   ("rtl: DATA_FORMAT bit SPI=D6 (0x48) em 3 fios (corrige modelo/TBs)"):
+   `rtl/adxl345_ctrl.v` (0x18→0x48), `tb/adxl345_model.v` (comuta com
+   D6: `shift_in[5]`), expectativas em `tb/tb_adxl345_spi.v` e
+   `tb/tb_adxl345_ctrl.v`, e o valor citado em `docs/EIXOS.md` e
+   `docs/TESTE_SENSOR.md`. Após a correção: `make -C sim` 11/11 PASS;
+   builds `Angles-game-in-Verilog-for-DE10-Lite` e `sensor_test_3wire`
+   VEREDITO PASSOU (slack ≥ 0).
+2. **P5-C2** — commit `7e7682b`
+   ("rtl: CORDIC prep_y no quadrante x<0,y<0 (sa em vez de sb) +
+   regressao QIII"): `rtl/angle_calc.v:120` e casos de regressão do
+   quadrante (a<0, b<0) em `tb/tb_angle_calc.v`. Verificado também com
+   TB independente: varredura −180°..180° completa confere (ex.:
+   (−252,−44)→170, (−255,−4)→179, (−16,−256)→94). `make -C sim` 11/11
+   PASS; builds da principal e de `sensor_test_3wire` PASSOU.
+3. **P5-C3** — commit `88356d8`
+   ("rtl: SPI master impoe tCS,DIS>=150ns (estado PRE antes de CS
+   cair)"): novo estado `ST_PRE` (10 ciclos = 200 ns de CS alto antes
+   de cada transação, com o start já capturado) em
+   `rtl/adxl345_spi_master.v`. Monitor independente nos pinos após a
+   correção: mínimo de CS alto entre transações = **260 ns** ≥ 150 ns
+   (demais tempos inalterados). `make -C sim` 11/11 PASS; builds
+   principal, `game_sensor_4wire` e `sensor_test_3wire` PASSOU.
+
+Regeneração final do kit: build de `sensor_test_4wire` também PASSOU e
+os .sof das quatro revisões afetadas (principal, `game_sensor_4wire`,
+`sensor_test_3wire`, `sensor_test_4wire`) foram copiados para
+`entrega_lab/4a_*.sof`, `4b_*.sof`, `2a_*.sof` e `2b_*.sof`
+respectivamente; `entrega_lab/projeto_fonte.zip` foi regenerado a
+partir da árvore final. `1_smoke_test.sof` e `3_jogo_manual.sof` não
+mudaram (não instanciam sensor/angle_calc). Slack final da revisão
+principal: setup +4,653 ns (pior corner), hold +0,148 ns (rápido),
+sem 169085/latches. Os itens IMPORTANTE e MENOR **não** foram
+corrigidos, conforme a regra desta tarefa.
