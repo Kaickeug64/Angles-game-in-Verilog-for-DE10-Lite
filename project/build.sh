@@ -16,7 +16,7 @@ set -euo pipefail
 
 if [ $# -lt 1 ]; then
     echo "Uso: $0 <revisão>"
-    echo "Revisões: Angles-game-in-Verilog-for-DE10-Lite | smoke_test"
+    echo "Revisões: Angles-game-in-Verilog-for-DE10-Lite | smoke_test | sensor_test_3wire | sensor_test_4wire"
     exit 2
 fi
 

@@ -29,3 +29,5 @@ DATE = "10:25:49  December 04, 2026"
 # Revisions
 
 PROJECT_REVISION = "Angles-game-in-Verilog-for-DE10-Lite"
+PROJECT_REVISION = "sensor_test_3wire"
+PROJECT_REVISION = "sensor_test_4wire"

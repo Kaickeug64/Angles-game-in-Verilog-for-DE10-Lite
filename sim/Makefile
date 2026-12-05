@@ -13,6 +13,9 @@ VVP      ?= vvp
 ROOT     := ..
 RTL      := $(wildcard $(ROOT)/rtl/*.v)
 TB       := $(wildcard $(ROOT)/tb/tb_*.v)
+# RTL + modelo comportamental do ADXL345 (tb/adxl345_model.v, usado pelos
+# tb_adxl345_*; os demais TBs nao o instanciam, mas ele compila junto sem efeito)
+MODEL    := $(ROOT)/tb/adxl345_model.v
 BUILD    := build
 
 .PHONY: all clean demo
@@ -29,13 +32,19 @@ all:
 	    name=$$(basename $${tbfile%.v}); \
 	    total=$$((total+1)); \
 	    echo "=== Compilando $$tbfile ==="; \
-	    if ! $(IVERILOG) -g2001 -o $(BUILD)/$$name.vvp -s $$name $(RTL) $$tbfile; then \
+	    if ! $(IVERILOG) -g2001 -o $(BUILD)/$$name.vvp -s $$name $(RTL) $(MODEL) $$tbfile; then \
 	        echo "FALHA DE COMPILACAO: $$tbfile"; fail=$$((fail+1)); continue; \
 	    fi; \
 	    echo "=== Executando $$name ==="; \
-	    if ! $(VVP) $(BUILD)/$$name.vvp; then \
-	        echo "FALHA DE EXECUCAO: $$name"; fail=$$((fail+1)); continue; \
+	    out=$$(mktemp); \
+	    if ! $(VVP) $(BUILD)/$$name.vvp > $$out 2>&1; then \
+	        cat $$out; echo "FALHA DE EXECUCAO: $$name"; fail=$$((fail+1)); rm -f $$out; continue; \
 	    fi; \
+	    cat $$out; \
+	    if grep -q "FAIL" $$out; then \
+	        echo "FALHA (FAIL impresso): $$name"; fail=$$((fail+1)); rm -f $$out; continue; \
+	    fi; \
+	    rm -f $$out; \
 	    echo "OK: $$name"; \
 	done; \
 	echo ""; \
