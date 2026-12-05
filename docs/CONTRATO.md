@@ -54,9 +54,29 @@ Lado do jogo (top):
   Com USE_SENSOR=0: live = lag = ângulo manual (inicia em 90), valid = 1.
   O display mostra player_live. Ao confirmar, a pontuação usa player_lag (o clique no botão
   mexe a placa).
-Módulo game_fsm e score_calc: o agente GAME documenta aqui a interface final.
+  No top, a integração está marcada com "INTEGRACAO: ligar angle_calc aqui".
+  Parâmetros do top: USE_SENSOR (default 0) e CLK_FREQ_HZ (default 50_000_000;
+  reduzido apenas em simulação para acelerar os timers).
 
-## 5. Display (base; o agente GAME fecha e documenta o layout final)
+Módulo score_calc (interface final):
+  entradas: clk, rst, start, target[7:0], player[7:0], time_ds[7:0] (0..100)
+  saídas: score[15:0] (0..1000), done (pulso de 1 ciclo)
+  Pipeline registrado de 3 estágios: start -> tabelas P/W (localparam) ->
+  multiplicação P*W -> escala final. Erro 0 com t_ds <= 10 dá exatamente 1000;
+  nos demais casos a tolerância é 1 ponto em relação ao modelo arredondado.
+
+Módulo game_fsm (interface final):
+  entradas: clk, rst, key_gen (KEY[1] ao pressionar), key_confirm (KEY[0] ao
+  pressionar), sw_restart (qualquer transição de SW[0]), tick_100ms, tick_1s,
+  player_lag[7:0], rng_angle[7:0]
+  saídas: state[2:0] (IDLE=0, WAIT_GEN=1, SHOW_TARGET=2, PLAYING=3,
+  ROUND_RESULT=4, FINAL=5), round[1:0], target[7:0], time_ds[7:0],
+  round_score[15:0], total[15:0], timeout
+  A FSM instancia score_calc; usa player_lag no clique e time_ds=100 no timeout.
+  Média final = (S1+S2+S3)/3, calculada por recíproco exato (21846/2^16) para
+  evitar divisor combinacional.
+
+## 5. Display (layout final documentado em docs/DISPLAY.md)
 IDLE: "PLAY" em HEX3..0 | WAIT_GEN: "r"+rodada em HEX5-4, "----" em HEX3..0
 SHOW_TARGET: alvo em HEX2..0 | PLAYING: alvo em HEX5..3, ângulo vivo em HEX2..0
 ROUND_RESULT: alterna a cada 1 s entre ângulos e pontuação da rodada
@@ -71,3 +91,9 @@ LEDR: durante PLAYING, barra de tempo (um LED apaga por segundo). FINAL: barra =
   Junto com SW[8:7] cobrem qualquer orientação de montagem do sensor.
 - USE_SENSOR é `parameter` do top (exceção à regra de localparam), para a revisão
   game_manual sobrescrevê-lo com 0.
+- P1 (agente GAME): score_calc refeito com tabelas P/W em localparam e pipeline de
+  3 estágios (start/done), lfsr_rng com rejeição (sem warning 10230), clk_tick_gen
+  com tick_100ms, sync_debounce_edge com any_edge e ângulo manual SW[3:2] com
+  autorepeat de 40 ms. FSM extraída para game_fsm (6 estados, 3 rodadas, média).
+  Revisão Quartus game_manual criada (project/game_manual.qsf, USE_SENSOR=0).
+  Layout final em docs/DISPLAY.md. Simulação: make -C sim (7 TBs) e make -C sim demo.

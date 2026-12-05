@@ -54,6 +54,7 @@ set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_
 set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_signal_integrity
 set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_boundary_scan
 set_global_assignment -name VERILOG_FILE rtl/angles_game_top.v
+set_global_assignment -name VERILOG_FILE rtl/game_fsm.v
 set_global_assignment -name VERILOG_FILE rtl/sync_debounce_edge.v
 set_global_assignment -name VERILOG_FILE rtl/clk_tick_gen.v
 set_global_assignment -name VERILOG_FILE rtl/lfsr_rng.v

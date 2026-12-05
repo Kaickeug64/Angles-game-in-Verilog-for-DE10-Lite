@@ -1,0 +1,37 @@
+# -------------------------------------------------------------------------- #
+# Revisao game_manual: mesmo top angles_game_top com angulo manual.
+# USE_SENSOR forcado a 0. A revisao principal usa o default do RTL (0).
+# -------------------------------------------------------------------------- #
+
+set_global_assignment -name FAMILY "MAX 10"
+set_global_assignment -name DEVICE 10M50DAF484C7G
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE project/de10lite_pins.tcl
+set_global_assignment -name TOP_LEVEL_ENTITY angles_game_top
+set_global_assignment -name ORIGINAL_QUARTUS_VERSION 25.1STD.0
+set_global_assignment -name PROJECT_CREATION_TIME_DATE "10:25:49  DECEMBER 04, 2026"
+set_global_assignment -name LAST_QUARTUS_VERSION "25.1std.0 Lite Edition"
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name BOARD "MAX 10 DE10 - Lite"
+set_global_assignment -name EDA_SIMULATION_TOOL "Questa Altera FPGA (Verilog)"
+set_global_assignment -name EDA_TIME_SCALE "1 ps" -section_id eda_simulation
+set_global_assignment -name EDA_OUTPUT_DATA_FORMAT "VERILOG HDL" -section_id eda_simulation
+set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_timing
+set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_symbol
+set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_signal_integrity
+set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_boundary_scan
+set_global_assignment -name VERILOG_FILE rtl/angles_game_top.v
+set_global_assignment -name VERILOG_FILE rtl/game_fsm.v
+set_global_assignment -name VERILOG_FILE rtl/sync_debounce_edge.v
+set_global_assignment -name VERILOG_FILE rtl/clk_tick_gen.v
+set_global_assignment -name VERILOG_FILE rtl/lfsr_rng.v
+set_global_assignment -name VERILOG_FILE rtl/score_calc.v
+set_global_assignment -name VERILOG_FILE rtl/bin2bcd.v
+set_global_assignment -name VERILOG_FILE rtl/seg7_decoder.v
+set_global_assignment -name SDC_FILE rtl/angles_game.sdc
+
+set_parameter -name USE_SENSOR -value 0 -to angles_game_top
+
+set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top
+set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
+set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
+set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
