@@ -3,6 +3,8 @@
 // SCLK em repouso ALTO, MOSI muda na borda de descida e e' amostrado pelo
 // escravo na borda de subida; MISO muda na descida e e' amostrado aqui na subida.
 // SCLK <= 2 MHz a partir de 50 MHz (HALF_CYCLES=13 -> 50MHz/26 = 1,92 MHz).
+// ST_PRE: 10 ciclos (200 ns) com CS alto antes de cada transacao, para
+// garantir o tCS,DIS >= 150 ns do datasheet entre transacoes back-to-back.
 // Transacao = byte de comando (R/W + MB + endereco de 6 bits) + bytes de dados:
 //   escrita: tx_len=2 (comando + dado), rx_len=0
 //   leitura: tx_len=1 (comando), rx_len=N (1 ou rajada de 6)
@@ -37,10 +39,12 @@ module adxl345_spi_master #(
     localparam ST_IDLE = 2'd0;
     localparam ST_RUN  = 2'd1;
     localparam ST_FIN  = 2'd2;
+    localparam ST_PRE  = 2'd3;
 
     reg [1:0] state;
     reg       phase_low;              // 0 = aguardando descida, 1 = aguardando subida
     reg [4:0] half_cnt;               // conta ciclos de meio-periodo do SCLK
+    reg [3:0] pre_cnt;                // conta os 10 ciclos de ST_PRE (tCS,DIS)
     reg [6:0] total_bits;             // bits ja amostrados (subidas)
     reg [6:0] total_target;           // total de bits da transacao
     reg [2:0] byte_idx;               // byte corrente (0..tx_len+rx_len-1)
@@ -73,6 +77,7 @@ module adxl345_spi_master #(
             rx_data      <= 48'd0;
             phase_low    <= 1'b0;
             half_cnt     <= 5'd0;
+            pre_cnt      <= 4'd0;
             total_bits   <= 7'd0;
             total_target <= 7'd0;
             byte_idx     <= 3'd0;
@@ -103,12 +108,33 @@ module adxl345_spi_master #(
                         shift_rx     <= 8'd0;
                         rx_data      <= 48'd0;
                         tx_byte_cur  <= cmd_byte;
-                        cs_n         <= 1'b0;
-                        sclk         <= 1'b1;
-                        sdi_val      <= cmd_byte[7];
-                        sdi_oe       <= 1'b1;
+                        pre_cnt      <= 4'd0;
                         busy         <= 1'b1;
-                        state        <= ST_RUN;
+                        state        <= ST_PRE;
+                    end
+                end
+
+                ST_PRE: begin
+                    // CS permanece alto por 10 ciclos antes da transacao
+                    // (tCS,DIS >= 150 ns); o start ja' foi capturado em ST_IDLE.
+                    done <= 1'b0;
+                    if (abort) begin
+                        state   <= ST_IDLE;
+                        busy    <= 1'b0;
+                        cs_n    <= 1'b1;
+                        sclk    <= 1'b1;
+                        sdi_oe  <= (SPI_3WIRE == 0);
+                    end else if (pre_cnt == 4'd9) begin
+                        pre_cnt     <= 4'd0;
+                        cs_n        <= 1'b0;
+                        sclk        <= 1'b1;
+                        sdi_val     <= tx_byte_cur[7];
+                        sdi_oe      <= 1'b1;
+                        phase_low   <= 1'b0;
+                        half_cnt    <= 5'd0;
+                        state       <= ST_RUN;
+                    end else begin
+                        pre_cnt <= pre_cnt + 1'b1;
                     end
                 end
 
