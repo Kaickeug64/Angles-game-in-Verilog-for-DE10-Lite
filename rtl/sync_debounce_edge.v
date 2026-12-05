@@ -1,30 +1,31 @@
 // sync_debounce_edge.v
-// Sincronizador de 2 FFs + debounce (~20 ms) + detector de borda.
-// Entradas assíncronas -> saídas síncronas ao domínio de 50 MHz.
-// Versão Verilog-2001 (sem SystemVerilog).
+// Sincronizador de 2 FFs + debounce (~20 ms) + detectores de borda.
+// Entradas assincronas -> saidas sincronas ao dominio do clock.
+// "any_edge" pulsa em qualquer transicao (usado para SW[0]).
+// Para botoes ativos-baixo, inverter o sinal antes de entrar aqui.
+// Verilog-2001.
 
 module sync_debounce_edge #(
-    parameter DEBOUNCE_MS = 20,           // tempo de debounce em ms
-    parameter CLK_FREQ_HZ = 50000000      // frequência do clock em Hz
+    parameter integer DEBOUNCE_MS = 20,
+    parameter integer CLK_FREQ_HZ = 50000000
 )(
-    input  wire clk,                      // clock 50 MHz
-    input  wire rst,                      // reset síncrono interno
-    input  wire async_in,                 // sinal assíncrono (botão/chave)
-    output wire sync_out,                 // sinal sincronizado e estável
-    output wire rising_edge,              // pulso de 1 clock na borda de subida
-    output wire falling_edge              // pulso de 1 clock na borda de descida
+    input  wire clk,
+    input  wire rst,
+    input  wire async_in,
+    output wire sync_out,
+    output wire rising_edge,
+    output wire falling_edge,
+    output wire any_edge
 );
 
-    // Contador de debounce: conta ticks de 1 ms
-    localparam DEBOUNCE_COUNT = (CLK_FREQ_HZ / 1000) * DEBOUNCE_MS;
-    localparam CNT_WIDTH = $clog2(DEBOUNCE_COUNT + 1);
+    localparam integer DEBOUNCE_COUNT = (CLK_FREQ_HZ / 1000) * DEBOUNCE_MS;
+    localparam integer CNT_WIDTH = $clog2(DEBOUNCE_COUNT + 1);
 
     reg [CNT_WIDTH-1:0] debounce_cnt;
-    reg [1:0]           sync_reg;         // 2 FFs de sincronização
-    reg                 stable_reg;       // sinal estabilizado após debounce
-    reg                 stable_prev;      // registro anterior para detecção de borda
+    reg [1:0]           sync_reg;
+    reg                 stable_reg;
+    reg                 stable_prev;
 
-    // Sincronizador de 2 FFs + debounce
     always @(posedge clk) begin
         if (rst) begin
             sync_reg     <= {2{async_in}};
@@ -32,11 +33,11 @@ module sync_debounce_edge #(
             stable_reg   <= async_in;
             stable_prev  <= async_in;
         end else begin
-            // Sincronização de 2 FFs
+            // Sincronizacao de 2 FFs
             sync_reg[0] <= async_in;
             sync_reg[1] <= sync_reg[0];
 
-            // Debounce
+            // Debounce: exige DEBOUNCE_MS estavel para mudar stable_reg
             if (sync_reg[1] != stable_reg) begin
                 if (debounce_cnt != DEBOUNCE_COUNT) begin
                     debounce_cnt <= debounce_cnt + 1'b1;
@@ -48,13 +49,13 @@ module sync_debounce_edge #(
                 debounce_cnt <= {CNT_WIDTH{1'b0}};
             end
 
-            // Detecção de borda (comparação com ciclo anterior)
             stable_prev <= stable_reg;
         end
     end
 
-    assign sync_out      = stable_reg;
-    assign rising_edge   =  stable_reg & ~stable_prev;
-    assign falling_edge  = ~stable_reg &  stable_prev;
+    assign sync_out     = stable_reg;
+    assign rising_edge  =  stable_reg & ~stable_prev;
+    assign falling_edge = ~stable_reg &  stable_prev;
+    assign any_edge     =  rising_edge | falling_edge;
 
 endmodule
