@@ -1,7 +1,7 @@
 // angle_calc.v
 // Media movel de 16 amostras por eixo + selecao do par de eixos + CORDIC
-// vectoring iterativo (12 iteracoes, 1 por ciclo) para atan2, dobrado para
-// 0..180 graus inteiros. Buffer circular de saida atrasada (angle_lag).
+// vectoring iterativo (12 iteracoes, 2 ciclos por iteracao) para atan2,
+// dobrado para 0..180 graus inteiros. Buffer circular de saida atrasada.
 // Entradas de controle: axis_sel (00=XY, 01=XZ, 10=YZ, 11=XY reservado),
 // sw_rot90 (usa (b,-a) no lugar de (a,b)) e sw_flip (angulo vira 180-theta),
 // cf. docs/CONTRATO.md (SW[8:7], SW[5], SW[6]) e docs/EIXOS.md.
@@ -10,6 +10,9 @@
 // valor valido e angle_update nao pulsa. angle_update pulsa 1 ciclo quando
 // angle_live recebe um valor valido novo. angle_lag e' o valor de
 // LAG_SAMPLES atualizacoes atras (LAG_MS=150 ms a 100 Hz de amostras = 15).
+// Pipeline em estagios (captura registrada -> magnitude/preparacao ->
+// CORDIC -> finish) para fechar timing a 50 MHz; latencia total de ~28
+// ciclos por amostra, irrelevante frente ao periodo de 10 ms do sensor.
 // Verilog-2001, reset sincrono ativo em alto, sem latches.
 
 module angle_calc (
@@ -53,19 +56,26 @@ module angle_calc (
     wire signed [20:0] avg_a_next = sel_a_sum >>> 4;
     wire signed [20:0] avg_b_next = sel_b_sum >>> 4;
 
-    // Rotacao opcional de 90 graus do par: (a,b) -> (b,-a)
+    // Rotacao opcional de 90 graus do par: (a,b) -> (b,-a), ja na captura
     wire signed [20:0] rot_a_next = sw_rot90 ? avg_b_next : avg_a_next;
     wire signed [20:0] rot_b_next = sw_rot90 ? -avg_a_next : avg_b_next;
 
-    // Magnitude no plano (compara o quadrado, sem raiz)
-    reg [63:0] mag2_next;
-    reg        mag_ok_next;
+    // ---------------- Estagio de captura (registrado) ----------------
+    reg signed [20:0] cap_a, cap_b;
+    reg               cap_flip, cap_full;
+    reg signed [20:0] pend_a, pend_b;
+    reg               pend_flip, pend_mag_ok, pend_flag;
+    // pend_mag_ok calculado na transferencia a partir de cap (registradores);
+    // o caminho do disparo a partir de pend usa esse valor ja registrado.
+
+    // Magnitude calculada a partir de registradores (caminho curto):
+    // par capturado (cap) — usada no disparo do CORDIC
+    reg cap_mag_ok;
     always @(*) begin
-        mag2_next   = avg_a_next * avg_a_next + avg_b_next * avg_b_next;
-        mag_ok_next = (mag2_next >= (MAG_MIN * MAG_MIN));
+        cap_mag_ok = ((cap_a * cap_a + cap_b * cap_b) >= (MAG_MIN * MAG_MIN));
     end
 
-    // ---------------- CORDIC vectoring ----------------
+    // ---------------- CORDIC vectoring (2 ciclos/iteracao) ----------------
     // z em graus * 256; x,y escalados por 2^FRAC_BITS
     function signed [31:0] atan_deg256;
         input [3:0] idx;
@@ -124,31 +134,36 @@ module angle_calc (
         end
     endfunction
 
+    localparam PH_SHIFT = 2'd0;
+    localparam PH_ADD   = 2'd1;
+    localparam PH_FINA  = 2'd2;
+    localparam PH_FINB  = 2'd3;
+
     reg signed [31:0] cord_x, cord_y, cord_z;
+    reg signed [31:0] sh_x, sh_y, sh_atan;
     reg [3:0]         cord_i;
+    reg [1:0]         cord_phase;
     reg               cord_busy;
     reg               lat_mag_ok, lat_flip;
-    reg               pend_flag, pend_mag_ok, pend_flip;
-    reg signed [20:0] pend_a, pend_b;
+    reg [7:0]         fin_deg;
 
-    wire signed [31:0] atan_i    = atan_deg256(cord_i);
-    wire signed [31:0] it_x_next = (cord_y > 0) ? cord_x + (cord_y >>> cord_i) :
-                                   (cord_y < 0) ? cord_x - (cord_y >>> cord_i) : cord_x;
-    wire signed [31:0] it_y_next = (cord_y > 0) ? cord_y - (cord_x >>> cord_i) :
-                                   (cord_y < 0) ? cord_y + (cord_x >>> cord_i) : cord_y;
-    wire signed [31:0] it_z_next = (cord_y > 0) ? cord_z + atan_i :
-                                   (cord_y < 0) ? cord_z - atan_i : cord_z;
+    // Passo de soma do CORDIC a partir dos deslocamentos registrados
+    wire signed [31:0] add_x_next = (cord_y > 0) ? cord_x + sh_y :
+                                    (cord_y < 0) ? cord_x - sh_y : cord_x;
+    wire signed [31:0] add_y_next = (cord_y > 0) ? cord_y - sh_x :
+                                    (cord_y < 0) ? cord_y + sh_x : cord_y;
+    wire signed [31:0] add_z_next = (cord_y > 0) ? cord_z + sh_atan :
+                                    (cord_y < 0) ? cord_z - sh_atan : cord_z;
 
-    // Dobra |z| para 0..180, aplica flip e arredonda para inteiro
-    wire signed [31:0] folded_z   = (it_z_next < 0) ? -it_z_next : it_z_next;
-    wire signed [31:0] flipped_z  = lat_flip ? (32'sd46080 - folded_z) : folded_z;
+    // Finish A: dobra |z| para 0..180, aplica flip e arredonda (de cord_z final)
+    wire signed [31:0] folded_z    = (cord_z < 0) ? -cord_z : cord_z;
+    wire signed [31:0] flipped_z   = lat_flip ? (32'sd46080 - folded_z) : folded_z;
     wire signed [31:0] rounded_deg = (flipped_z + 32'sd128) >>> 8;
-    wire [7:0]         angle_next  = rounded_deg[7:0];
 
-    // Preparacao CORDIC: amostra nova (fresca) e pendente (enquanto ocupado)
-    wire signed [31:0] prep_f_x = prep_x(rot_a_next, rot_b_next);
-    wire signed [31:0] prep_f_y = prep_y(rot_a_next, rot_b_next);
-    wire signed [31:0] prep_f_z = prep_z(rot_a_next, rot_b_next);
+    // Preparacao CORDIC a partir da captura e do pendente
+    wire signed [31:0] prep_c_x = prep_x(cap_a, cap_b);
+    wire signed [31:0] prep_c_y = prep_y(cap_a, cap_b);
+    wire signed [31:0] prep_c_z = prep_z(cap_a, cap_b);
     wire signed [31:0] prep_p_x = prep_x(pend_a, pend_b);
     wire signed [31:0] prep_p_y = prep_y(pend_a, pend_b);
     wire signed [31:0] prep_p_z = prep_z(pend_a, pend_b);
@@ -165,18 +180,27 @@ module angle_calc (
             sum_y       <= 21'sd0;
             sum_z       <= 21'sd0;
             wr_ptr      <= 4'd0;
+            cap_a       <= 21'sd0;
+            cap_b       <= 21'sd0;
+            cap_flip    <= 1'b0;
+            cap_full    <= 1'b0;
+            pend_a      <= 21'sd0;
+            pend_b      <= 21'sd0;
+            pend_flip   <= 1'b0;
+            pend_mag_ok <= 1'b0;
+            pend_flag   <= 1'b0;
             cord_x      <= 32'sd0;
             cord_y      <= 32'sd0;
             cord_z      <= 32'sd0;
+            sh_x        <= 32'sd0;
+            sh_y        <= 32'sd0;
+            sh_atan     <= 32'sd0;
             cord_i      <= 4'd0;
+            cord_phase  <= PH_SHIFT;
             cord_busy   <= 1'b0;
             lat_mag_ok  <= 1'b0;
             lat_flip    <= 1'b0;
-            pend_flag   <= 1'b0;
-            pend_mag_ok <= 1'b0;
-            pend_flip   <= 1'b0;
-            pend_a      <= 21'sd0;
-            pend_b      <= 21'sd0;
+            fin_deg     <= 8'd0;
             lag_ptr     <= 4'd0;
             angle_live  <= 8'd0;
             angle_lag   <= 8'd0;
@@ -193,7 +217,89 @@ module angle_calc (
         end else begin
             angle_update <= 1'b0;
 
-            // ---- Media movel: atualiza em toda amostra, mesmo ocupado ----
+            // ---- Disparo/consumo da captura e do pendente (valores antigos) ----
+            if (cord_busy && (cord_phase == PH_FINB)) begin
+                // Finish B: publica fin_deg e dispara proximo, se houver
+                if (lat_mag_ok) begin
+                    angle_live   <= fin_deg;
+                    angle_valid  <= 1'b1;
+                    angle_update <= 1'b1;
+                    angle_lag    <= lag_buf[lag_ptr];
+                    lag_buf[lag_ptr] <= fin_deg;
+                    if (lag_ptr == (LAG_SAMPLES - 1))
+                        lag_ptr <= 4'd0;
+                    else
+                        lag_ptr <= lag_ptr + 1'b1;
+                end else begin
+                    angle_valid <= 1'b0; // angle_live mantem o ultimo valido
+                end
+                if (pend_flag) begin
+                    cord_x      <= prep_p_x;
+                    cord_y      <= prep_p_y;
+                    cord_z      <= prep_p_z;
+                    cord_i      <= 4'd0;
+                    cord_phase  <= PH_SHIFT;
+                    lat_mag_ok  <= pend_mag_ok;
+                    lat_flip    <= pend_flip;
+                    pend_flag   <= 1'b0;
+                            // cord_busy permanece 1
+                end else if (cap_full) begin
+                    cord_x      <= prep_c_x;
+                    cord_y      <= prep_c_y;
+                    cord_z      <= prep_c_z;
+                    cord_i      <= 4'd0;
+                    cord_phase  <= PH_SHIFT;
+                    lat_mag_ok  <= cap_mag_ok;
+                    lat_flip    <= cap_flip;
+                    cap_full    <= 1'b0;
+                    // cord_busy permanece 1
+                end else begin
+                    cord_busy <= 1'b0;
+                end
+            end else if (!cord_busy && cap_full) begin
+                cord_x      <= prep_c_x;
+                cord_y      <= prep_c_y;
+                cord_z      <= prep_c_z;
+                cord_i      <= 4'd0;
+                cord_phase  <= PH_SHIFT;
+                cord_busy   <= 1'b1;
+                lat_mag_ok  <= cap_mag_ok;
+                lat_flip    <= cap_flip;
+                cap_full    <= 1'b0;
+            end else if (cord_busy && cap_full && !pend_flag) begin
+                // Transfere a captura (antiga) para o pendente; a magnitude
+                // ja' e' calculada aqui a partir dos registradores cap_*
+                pend_a        <= cap_a;
+                pend_b        <= cap_b;
+                pend_flip     <= cap_flip;
+                pend_mag_ok   <= cap_mag_ok;
+                pend_flag     <= 1'b1;
+                cap_full      <= 1'b0;
+            end
+
+            // ---- CORDIC: fases SHIFT/ADD/FINA (nao no ciclo de disparo) ----
+            if (cord_busy && (cord_phase == PH_SHIFT)) begin
+                sh_x       <= cord_x >>> cord_i;
+                sh_y       <= cord_y >>> cord_i;
+                sh_atan    <= atan_deg256(cord_i);
+                cord_phase <= PH_ADD;
+            end else if (cord_busy && (cord_phase == PH_ADD)) begin
+                cord_x     <= add_x_next;
+                cord_y     <= add_y_next;
+                cord_z     <= add_z_next;
+                cord_phase <= PH_SHIFT;
+                if (cord_i == (CORDIC_ITERS - 1)) begin
+                    cord_phase <= PH_FINA;
+                end else begin
+                    cord_i <= cord_i + 1'b1;
+                end
+            end else if (cord_busy && (cord_phase == PH_FINA)) begin
+                fin_deg    <= rounded_deg[7:0];
+                cord_phase <= PH_FINB;
+            end
+
+            // ---- Media movel + captura: por ultimo (consome valores antigos
+            //      nas decisoes acima); em 100 Hz nunca colide na pratica ----
             if (sample_valid) begin
                 hist_x[wr_ptr] <= ax;
                 hist_y[wr_ptr] <= ay;
@@ -202,59 +308,10 @@ module angle_calc (
                 sum_y          <= sum_y_next;
                 sum_z          <= sum_z_next;
                 wr_ptr         <= wr_ptr + 1'b1;
-                if (!cord_busy) begin
-                    cord_x     <= prep_f_x;
-                    cord_y     <= prep_f_y;
-                    cord_z     <= prep_f_z;
-                    cord_i     <= 4'd0;
-                    cord_busy  <= 1'b1;
-                    lat_mag_ok <= mag_ok_next;
-                    lat_flip   <= sw_flip;
-                end else begin
-                    pend_a      <= rot_a_next;
-                    pend_b      <= rot_b_next;
-                    pend_mag_ok <= mag_ok_next;
-                    pend_flip   <= sw_flip;
-                    pend_flag   <= 1'b1;
-                end
-            end
-
-            // ---- CORDIC: 1 iteracao por ciclo, 12 no total ----
-            if (cord_busy) begin
-                if (cord_i == (CORDIC_ITERS - 1)) begin
-                    // Fim: it_z_next ja inclui a 12a iteracao
-                    if (pend_flag) begin
-                        cord_x      <= prep_p_x;
-                        cord_y      <= prep_p_y;
-                        cord_z      <= prep_p_z;
-                        cord_i      <= 4'd0;
-                        lat_mag_ok  <= pend_mag_ok;
-                        lat_flip    <= pend_flip;
-                        pend_flag   <= 1'b0;
-                        // cord_busy permanece 1
-                    end else begin
-                        cord_busy <= 1'b0;
-                        cord_i    <= 4'd0;
-                    end
-                    if (lat_mag_ok) begin
-                        angle_live   <= angle_next;
-                        angle_valid  <= 1'b1;
-                        angle_update <= 1'b1;
-                        angle_lag    <= lag_buf[lag_ptr];
-                        lag_buf[lag_ptr] <= angle_next;
-                        if (lag_ptr == (LAG_SAMPLES - 1))
-                            lag_ptr <= 4'd0;
-                        else
-                            lag_ptr <= lag_ptr + 1'b1;
-                    end else begin
-                        angle_valid <= 1'b0; // angle_live mantem o ultimo valido
-                    end
-                end else begin
-                    cord_x <= it_x_next;
-                    cord_y <= it_y_next;
-                    cord_z <= it_z_next;
-                    cord_i <= cord_i + 1'b1;
-                end
+                cap_a          <= rot_a_next;
+                cap_b          <= rot_b_next;
+                cap_flip       <= sw_flip;
+                cap_full       <= 1'b1;
             end
         end
     end
