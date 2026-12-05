@@ -38,7 +38,8 @@
 
 
 set_global_assignment -name FAMILY "MAX 10"
-set_global_assignment -name DEVICE 10M50DAF484C6GES
+set_global_assignment -name DEVICE 10M50DAF484C7G
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE project/de10lite_pins.tcl
 set_global_assignment -name TOP_LEVEL_ENTITY angles_game_top
 set_global_assignment -name ORIGINAL_QUARTUS_VERSION 25.1STD.0
 set_global_assignment -name PROJECT_CREATION_TIME_DATE "10:25:49  DECEMBER 04, 2026"

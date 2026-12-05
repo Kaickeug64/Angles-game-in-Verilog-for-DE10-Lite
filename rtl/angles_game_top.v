@@ -15,11 +15,16 @@
 // Verilog-2001.
 
 module angles_game_top (
-    input  wire        CLOCK_50,        // 50 MHz
-    input  wire [1:0]  KEY,             // KEY[0]=start/confirmar, KEY[1]=reset (ativo baixo)
-    input  wire [9:0]  SW,              // SW[0]=incrementa, SW[1]=decrementa
+    input  wire        MAX10_CLK1_50,     // 50 MHz (renomeado: era MAX10_CLK1_50)
+    input  wire [1:0]  KEY,               // KEY[0]=start/confirmar, KEY[1]=reset (ativo baixo)
+    input  wire [9:0]  SW,                // SW[0]=incrementa, SW[1]=decrementa
     output wire [7:0]  HEX0, HEX1, HEX2, HEX3, HEX4, HEX5, // 7 seg + dp
-    output wire [9:0]  LEDR             // LEDs indicadores de estado
+    output wire [9:0]  LEDR,              // LEDs indicadores de estado
+    output wire        GSENSOR_CS_N,      // CS_N = 1 (inativo)
+    output wire        GSENSOR_SCLK,      // SCLK = 1 (inativo)
+    inout  wire        GSENSOR_SDI,       // SDI (alta impedancia)
+    inout  wire        GSENSOR_SDO,       // SDO (alta impedancia)
+    input  wire [2:1]  GSENSOR_INT        // interrupcoes do sensor (entrada)
 );
 
     // Reset ativo alto sincrono (KEY[1] ativo baixo na placa)
@@ -28,7 +33,7 @@ module angles_game_top (
     // ---------- Gerador de ticks ----------
     wire tick_1ms, tick_10ms, tick_1s;
     clk_tick_gen u_clk_tick (
-        .clk       (CLOCK_50),
+        .clk       (MAX10_CLK1_50),
         .rst       (rst),
         .tick_1ms  (tick_1ms),
         .tick_10ms (tick_10ms),
@@ -38,7 +43,7 @@ module angles_game_top (
     // ---------- Debounce das entradas ----------
     wire key0_rise;
     sync_debounce_edge u_db_key0 (
-        .clk          (CLOCK_50),
+        .clk          (MAX10_CLK1_50),
         .rst          (rst),
         .async_in     (KEY[0]),
         .sync_out     (),
@@ -48,7 +53,7 @@ module angles_game_top (
 
     wire sw0_rise;
     sync_debounce_edge u_db_sw0 (
-        .clk          (CLOCK_50),
+        .clk          (MAX10_CLK1_50),
         .rst          (rst),
         .async_in     (SW[0]),
         .sync_out     (),
@@ -58,7 +63,7 @@ module angles_game_top (
 
     wire sw1_rise;
     sync_debounce_edge u_db_sw1 (
-        .clk          (CLOCK_50),
+        .clk          (MAX10_CLK1_50),
         .rst          (rst),
         .async_in     (SW[1]),
         .sync_out     (),
@@ -69,7 +74,7 @@ module angles_game_top (
     // ---------- LFSR RNG (angulo 0..180 continuamente) ----------
     wire [7:0] rng_angle;
     lfsr_rng u_rng (
-        .clk   (CLOCK_50),
+        .clk   (MAX10_CLK1_50),
         .rst   (rst),
         .angle (rng_angle)
     );
@@ -95,7 +100,7 @@ module angles_game_top (
         .score     (score_calc_w)
     );
 
-    always @(posedge CLOCK_50) begin
+    always @(posedge MAX10_CLK1_50) begin
         if (rst) begin
             state        <= S_IDLE;
             target_angle <= 8'd0;
@@ -183,5 +188,11 @@ module angles_game_top (
     assign LEDR[2]   = (state == S_PLAY);
     assign LEDR[3]   = (state == S_RESULT);
     assign LEDR[9:4] = 6'd0;
+
+    // GSENSOR (ADXL345 SPI, inativo)
+    // CS_N = output -> 1 (inativo)
+    // SCLK = output -> 1 (inativo)
+    // SDI / SDO em alta impedância (no drive)
+    // INT[2:1] = input (unused now)
 
 endmodule

@@ -1,5 +1,5 @@
 // tb_angles_game_top.v
-// Testbench auto-verificavel do top-level do ANGLE GAME (rtl/angles_game_top).
+// Testbench auto-verificavel do top-level do angles_game_top.
 // Considera o debounce de ~20 ms e verifica transicoes do FSM e captura de score.
 // Verilog-2001.
 
@@ -7,19 +7,30 @@
 
 module tb_angles_game_top;
 
-    reg         CLOCK_50;
+    reg         MAX10_CLK1_50;
     reg [1:0]   KEY;
     reg [9:0]   SW;
     wire [7:0]  HEX0, HEX1, HEX2, HEX3, HEX4, HEX5;
     wire [9:0]  LEDR;
 
+    wire GSENSOR_CS_N;
+    wire GSENSOR_SCLK;
+    wire GSENSOR_SDI;
+    wire GSENSOR_SDO;
+    wire [2:1]  GSENSOR_INT;
+
     angles_game_top dut (
-        .CLOCK_50(CLOCK_50),
+        .MAX10_CLK1_50(MAX10_CLK1_50),
         .KEY(KEY),
         .SW(SW),
         .HEX0(HEX0), .HEX1(HEX1), .HEX2(HEX2),
         .HEX3(HEX3), .HEX4(HEX4), .HEX5(HEX5),
-        .LEDR(LEDR)
+        .LEDR(LEDR),
+        .GSENSOR_CS_N(GSENSOR_CS_N),
+        .GSENSOR_SCLK(GSENSOR_SCLK),
+        .GSENSOR_SDI(GSENSOR_SDI),
+        .GSENSOR_SDO(GSENSOR_SDO),
+        .GSENSOR_INT(GSENSOR_INT)
     );
 
     localparam S_IDLE   = 2'd0;
@@ -32,8 +43,8 @@ module tb_angles_game_top;
     integer errors = 0;
 
     // Clock 50 MHz (periodo 20 ns)
-    initial CLOCK_50 = 1'b0;
-    always #10 CLOCK_50 = ~CLOCK_50;
+    initial MAX10_CLK1_50 = 1'b0;
+    always #10 MAX10_CLK1_50 = ~MAX10_CLK1_50;
 
     task check;
         input condition;
