@@ -18,3 +18,9 @@ simulation/
 *.tmp
 *.sopcinfo
 *.vcd
+backup/
+*.vvp
+docs/terasic/
+backup/
+*.vvp
+docs/terasic/
