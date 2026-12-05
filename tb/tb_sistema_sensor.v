@@ -328,7 +328,13 @@ module sensor_sys_scenario #(
         #6000;
         check(decode8(dut.HEX4) === "X", "calibracao XZ: HEX4='X'");
         check(decode8(dut.HEX3) === "Z", "calibracao XZ: HEX3='Z'");
+        // SW[8:7]=11 e' XY reservado (angle_calc): display tem de mostrar XY
+        SW[8] = 1'b1;
+        #4000;
+        check(decode8(dut.HEX4) === "X", "calibracao 11=XY: HEX4='X'");
+        check(decode8(dut.HEX3) === "Y", "calibracao 11=XY: HEX3='Y' (nao XZ)");
         SW[9] = 1'b0;
+        SW[8] = 1'b0;
         SW[7] = 1'b0;
         #4000;
 

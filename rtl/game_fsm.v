@@ -9,7 +9,7 @@
 //   SW[0] (qualquer transicao) reinicia em qualquer estado.
 //
 // O angulo usado na confirmacao e player_lag no instante do clique.
-// No timeout, trava o angulo atual com time_ds=100 (fator de tempo zero).
+// No timeout, vale player_lag com time_ds=100 (fator de tempo zero).
 // A pontuacao e calculada por score_calc em pipeline (start/done).
 // SHOW_TARGET e ROUND_RESULT duram exatamente 3,0 s: um contador de
 // decimos (tick_100ms) e' zerado na entrada do estado e a transicao sai

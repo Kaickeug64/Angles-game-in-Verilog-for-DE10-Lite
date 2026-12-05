@@ -504,7 +504,8 @@ module angles_game_top #(
         if (sw9_cal) begin
             ch5 = CH_c;
             ch4 = (axis_sel == 2'b10) ? CH_Y : CH_X;
-            ch3 = (axis_sel == 2'b00) ? CH_Y : CH_Z;
+            // axis_sel=11 e' XY reservado em angle_calc: mostra XY, nao XZ
+            ch3 = ((axis_sel == 2'b00) || (axis_sel == 2'b11)) ? CH_Y : CH_Z;
             if (player_valid) begin
                 ch2 = {1'b0, liv_h};
                 ch1 = {1'b0, liv_t};
