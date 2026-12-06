@@ -43,6 +43,7 @@ module angles_game_top #(
     parameter integer SENSOR_POLL_CYCLES    = 500000,
     parameter integer SENSOR_RETRY_CYCLES   = 5000000,
     parameter integer SENSOR_TIMEOUT_CYCLES = 100000,
+    parameter integer SENSOR_WARMUP_CYCLES  = 600000,
     parameter integer SPI_HALF_CYCLES       = 13
 )(
     input  wire        MAX10_CLK1_50,
@@ -241,6 +242,7 @@ module angles_game_top #(
                 .POLL_CYCLES(SENSOR_POLL_CYCLES),
                 .RETRY_CYCLES(SENSOR_RETRY_CYCLES),
                 .TIMEOUT_CYCLES(SENSOR_TIMEOUT_CYCLES),
+                .WARMUP_CYCLES(SENSOR_WARMUP_CYCLES),
                 .SPI_HALF_CYCLES(SPI_HALF_CYCLES)
             ) u_sensor (
                 .clk(MAX10_CLK1_50), .rst(rst), .devid_byte(sens_devid),

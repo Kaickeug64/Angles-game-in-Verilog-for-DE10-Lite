@@ -20,6 +20,7 @@ module adxl345_ctrl #(
     parameter POLL_CYCLES    = 500000,    // intervalo entre rajadas (~100 Hz)
     parameter RETRY_CYCLES   = 5000000,   // espera entre retentativas de init
     parameter TIMEOUT_CYCLES = 100000,    // watchdog por transacao SPI
+    parameter WARMUP_CYCLES  = 600000,   // espera pos-POWER_CTL antes da 1a leitura (~11,1 ms @ 100 Hz)
     parameter SPI_HALF_CYCLES = 13        // meio-periodo do SCLK (13 -> 1,92 MHz)
 )(
     input  wire              clk,         // 50 MHz
@@ -51,6 +52,7 @@ module adxl345_ctrl #(
     localparam STEP_BW    = 3'd2;
     localparam STEP_PWR   = 3'd3;
     localparam STEP_BURST = 3'd4;
+    localparam STEP_WARM  = 3'd5; // espera wake-up pos-POWER_CTL antes da 1a leitura
 
     reg [2:0]  state;
     reg [2:0]  step;
@@ -150,7 +152,17 @@ module adxl345_ctrl #(
                 end
 
                 ST_WAIT: begin
-                    if (spi_done) begin
+                    if (step == STEP_WARM) begin
+                        // Datasheet: apos entrar em measurement o sensor leva ~11,1 ms
+                        // (tau + 1,1 ms, tau = 10 ms @ 100 Hz) para a 1a leitura ser valida.
+                        if (wait_cnt >= (WARMUP_CYCLES - 1)) begin
+                            wait_cnt <= 23'd0;
+                            step     <= STEP_BURST;
+                            state    <= ST_ISSUE;
+                        end else begin
+                            wait_cnt <= wait_cnt + 1'b1;
+                        end
+                    end else if (spi_done) begin
                         wait_cnt <= 23'd0;
                         case (step)
                             STEP_DF: begin
@@ -176,8 +188,8 @@ module adxl345_ctrl #(
                             STEP_PWR: begin
                                 init_done    <= 1'b1;
                                 sensor_error <= 1'b0;
-                                step         <= STEP_BURST;
-                                state        <= ST_ISSUE;
+                                step         <= STEP_WARM;
+                                state        <= ST_WAIT;
                             end
                             default: begin // rajada concluida
                                 ax           <= spi_rx[15:0];

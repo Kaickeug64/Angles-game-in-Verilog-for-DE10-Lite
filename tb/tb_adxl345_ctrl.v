@@ -26,7 +26,7 @@ module tb_adxl345_ctrl;
     assign sdio3 = oe3 ? sdiv3 : 1'bz;
 
     adxl345_ctrl #(.SPI_3WIRE(1), .POR_CYCLES(200), .POLL_CYCLES(3000),
-                   .RETRY_CYCLES(4000), .TIMEOUT_CYCLES(20000)) dut3 (
+                   .RETRY_CYCLES(4000), .TIMEOUT_CYCLES(20000), .WARMUP_CYCLES(200)) dut3 (
         .clk(clk), .rst(rst3), .devid_byte(devid3),
         .ax(ax3), .ay(ay3), .az(az3), .sample_valid(sv3),
         .init_done(init3), .devid_ok(ok3), .sensor_error(err3),
@@ -47,7 +47,7 @@ module tb_adxl345_ctrl;
     reg en4;
 
     adxl345_ctrl #(.SPI_3WIRE(0), .POR_CYCLES(200), .POLL_CYCLES(3000),
-                   .RETRY_CYCLES(4000), .TIMEOUT_CYCLES(20000)) dut4 (
+                   .RETRY_CYCLES(4000), .TIMEOUT_CYCLES(20000), .WARMUP_CYCLES(200)) dut4 (
         .clk(clk), .rst(rst4), .devid_byte(devid4),
         .ax(ax4), .ay(ay4), .az(az4), .sample_valid(sv4),
         .init_done(init4), .devid_ok(ok4), .sensor_error(err4),

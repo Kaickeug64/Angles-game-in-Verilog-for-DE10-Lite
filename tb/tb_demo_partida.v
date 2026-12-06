@@ -41,7 +41,7 @@ module tb_demo_partida;
         .CLK_FREQ_HZ(5000),
         .SENSOR_POR_CYCLES(200), .SENSOR_POLL_CYCLES(100),
         .SENSOR_RETRY_CYCLES(2000), .SENSOR_TIMEOUT_CYCLES(5000),
-        .SPI_HALF_CYCLES(1)
+        .SENSOR_WARMUP_CYCLES(200), .SPI_HALF_CYCLES(1)
     ) dut (
 `else
     angles_game_top #(

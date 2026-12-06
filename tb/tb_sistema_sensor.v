@@ -48,7 +48,7 @@ module sensor_sys_scenario #(
         .USE_SENSOR(1), .SPI_3WIRE(SPI_3WIRE_P), .CLK_FREQ_HZ(5000),
         .SENSOR_POR_CYCLES(200), .SENSOR_POLL_CYCLES(100),
         .SENSOR_RETRY_CYCLES(2000), .SENSOR_TIMEOUT_CYCLES(5000),
-        .SPI_HALF_CYCLES(1)
+        .SENSOR_WARMUP_CYCLES(200), .SPI_HALF_CYCLES(1)
     ) dut (
         .MAX10_CLK1_50(clk), .KEY(KEY), .SW(SW),
         .HEX0(HEX0), .HEX1(HEX1), .HEX2(HEX2),
