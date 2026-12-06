@@ -20,6 +20,8 @@ da etapa anterior: se ele funciona, o problema está na etapa seguinte.
 | Pontuação estranha (muito baixa/alta sem errar) | Sensor: par/rot90/flip não calibrados, ou confirmar enquanto a placa ainda se move (vale o ângulo de ~150 ms atrás); jogo: timeout ou leitura do visor trocada | Isole com `3_jogo_manual.sof`: se a pontuação manual segue a tabela do CONTRATO, o jogo está OK e o ajuste é SW[8:7]/SW[5]/SW[6] no passo 2. Confirme com a placa parada no alvo. Lembre: algoritmo aceita T ou 180−T. |
 | Tudo acende mas o alvo/ângulo não muda entre rodadas | RNG do alvo por rejeição (alvos podem repetir valores próximos por acaso) | Observe 2–3 partidas; em simulação a cobertura 0..180 foi provada. Se for idêntico sempre, SW[0] e recomece (semente do LFSR é fixa; a sequência só parece aleatória entre partidas pelo tempo entre cliques). |
 
+| Primeiro ângulo ao girar inválido logo após o boot (LEDR[1]=devid ok, SW[1:0] ok) | Espera de wake-up pós-POWER_CTL insuficiente antes da 1ª leitura (datasheet Rev. E: ~11,1 ms a 100 Hz) | Correção P7-C1 já aplicada no RTL (`rtl/adxl345_ctrl.v`, `WARMUP_CYCLES`); se o lab ainda usar `.sof` antigo, regrave as revisões com sensor (2a/2b/4a/4b). |
+
 ## Checklist rápido por problema
 
 1. **Não acende nada** → passo 1 (smoke) de novo; depois cabo/alimentação.

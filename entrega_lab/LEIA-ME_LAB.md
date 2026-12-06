@@ -9,6 +9,14 @@ ROUND_RESULT duram exatos 3,0 s desde a entrada no estado. O que só a
 bancada decide está corrigível por chave (SW) ou por troca de `.sof` —
 a ordem abaixo isola cada dúvida numa etapa.
 
+A conferência contra o datasheet do ADXL345 (documento **Rev. E**, presente em
+`docs/terasic/ADXL345.pdf`) foi feita na revisão **P7**
+(`docs/REVISAO_DATASHEET.md`): itens 1–6 conferidos **OK** (DEVID 0xE5, BW_RATE
+0x0A = 100 Hz, POWER_CTL 0x08, DATA_FORMAT 0x48, byte SPI R/W+MB+addr, timing
+SPI, SPI 3 fios, formato dos dados) e o item 7 (espera de wake-up antes da 1ª
+leitura) **corrigido** — o controlador agora aguarda ~11,1 ms pós-`POWER_CTL`
+(`WARMUP_CYCLES`) antes da primeira rajada.
+
 ## Ambiente usado para gerar os .sof
 
 - Quartus Prime **25.1std.0 Build 1129** (Lite Edition), device
@@ -113,8 +121,8 @@ Grave `4a_jogo_sensor_3fios.sof` se o passo 2a casou, senão
 - Fase/polaridade real do SPI do chip (se o DEVID falhar nas duas variantes,
   é recompilação — ver `DIAGNOSTICO.md`).
 - Orientação física dos eixos do chip na montagem (corrigida por SW[8:7]/SW[5]/SW[6]).
-- O PDF do datasheet do ADXL345 não está neste kit/repo
-  (`docs/REVISAO_DATASHEET.md`): mapa de registradores, timing SPI e escala
-  foram conferidos em P5 contra referências externas ao datasheet, não
-  contra o PDF primário — se o DEVID falhar nas duas variantes, essa é a
-  primeira coisa a re-conferir com o PDF em mãos.
+- O PDF do datasheet do ADXL345 **está** no repo (`docs/terasic/ADXL345.pdf`,
+  Rev. E) e foi conferido na revisão P7 (`docs/REVISAO_DATASHEET.md`). O que só
+  a placa pode confirmar: a fiação física SDIO/SDO real, a orientação dos eixos
+  do chip na montagem e o comportamento com ruído real — o resto fecha em
+  simulação e timing.

@@ -69,7 +69,7 @@ Top (`rtl/angles_game_top.v`): `USE_SENSOR` (1 = sensor; 0 = manual,
 revisão `game_manual` via macro `NO_SENSOR`), `SPI_3WIRE` (1 = SDIO 3 fios;
 0 = MOSI/MISO 4 fios, revisão `game_sensor_4wire` via macro `SPI_4WIRE`),
 `CLK_FREQ_HZ` e os tempos do sensor (`SENSOR_POR/POLL/RETRY/TIMEOUT_CYCLES`,
-`SPI_HALF_CYCLES`) reduzidos apenas em simulação.
+`SENSOR_WARMUP_CYCLES`, `SPI_HALF_CYCLES`) reduzidos apenas em simulação.
 
 - `E_MAX=45` (erro que zera a pontuação), `LAG_MS=150` (defasagem do
   `player_lag`, 15 amostras a ~100 Hz), `MAG_MIN=128` contagens (~0,5 g),
